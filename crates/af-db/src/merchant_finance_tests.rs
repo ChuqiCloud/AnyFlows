@@ -1,5 +1,5 @@
 use super::*;
-use crate::{MerchantFinanceError, MerchantFinanceRepository};
+use crate::{MerchantFinanceError, MerchantFinanceRepository, WalletLedgerEntryType};
 use af_domain::MerchantBillingSnapshot;
 use sea_orm::sea_query::Alias;
 
@@ -147,9 +147,42 @@ pub(super) async fn merchant(
 }
 
 #[tokio::test]
-async fn promotional_wallet_credit_cannot_fund_merchant_proceeds() -> Result<(), Box<dyn Error>> {
+async fn redemption_credit_cannot_fund_merchant_proceeds() -> Result<(), Box<dyn Error>> {
     let fixture = fixture(config()).await?;
     let principal = merchant(&fixture, 0, 0).await?;
+    let credit = Query::insert()
+        .into_table(Alias::new("wallet_ledger_entries"))
+        .columns(
+            [
+                "event_key",
+                "user_id",
+                "entry_type",
+                "quota_delta",
+                "balance_before",
+                "balance_after",
+            ]
+            .map(Alias::new),
+        )
+        .values_panic([
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+            fixture.principal.user_id().get().into(),
+            (WalletLedgerEntryType::Redemption as i16).into(),
+            10_000_i64.into(),
+            0_i64.into(),
+            10_000_i64.into(),
+        ])
+        .to_owned();
+    fixture
+        .pool
+        .connection()
+        .execute(
+            fixture
+                .pool
+                .connection()
+                .get_database_backend()
+                .build(&credit),
+        )
+        .await?;
     let before = account_snapshot(&fixture.pool, fixture.principal).await?;
     assert_eq!(
         fixture
@@ -163,6 +196,102 @@ async fn promotional_wallet_credit_cannot_fund_merchant_proceeds() -> Result<(),
         before
     );
     assert_eq!(reservation_count(&fixture.pool).await?, 0);
+    fixture.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn opening_wallet_balance_can_fund_merchant_proceeds() -> Result<(), Box<dyn Error>> {
+    let fixture = fixture(config()).await?;
+    let principal = merchant(&fixture, 0, 0).await?;
+    let credit = Query::insert()
+        .into_table(Alias::new("wallet_ledger_entries"))
+        .columns(
+            [
+                "event_key",
+                "user_id",
+                "entry_type",
+                "quota_delta",
+                "balance_before",
+                "balance_after",
+            ]
+            .map(Alias::new),
+        )
+        .values_panic([
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
+            fixture.principal.user_id().get().into(),
+            (WalletLedgerEntryType::OpeningBalance as i16).into(),
+            10_000_i64.into(),
+            0_i64.into(),
+            10_000_i64.into(),
+        ])
+        .to_owned();
+    fixture
+        .pool
+        .connection()
+        .execute(
+            fixture
+                .pool
+                .connection()
+                .get_database_backend()
+                .build(&credit),
+        )
+        .await?;
+    fixture
+        .repository
+        .precharge(reservation_id(0xd0), principal, quota(100))
+        .await?;
+    assert_eq!(reservation_count(&fixture.pool).await?, 1);
+    fixture.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn admin_wallet_adjustment_can_fund_merchant_proceeds() -> Result<(), Box<dyn Error>> {
+    let fixture = fixture(config()).await?;
+    let principal = merchant(&fixture, 0, 0).await?;
+    let credit = Query::insert()
+        .into_table(Alias::new("wallet_ledger_entries"))
+        .columns(
+            [
+                "event_key",
+                "user_id",
+                "actor_user_id",
+                "entry_type",
+                "quota_delta",
+                "balance_before",
+                "balance_after",
+                "reason",
+            ]
+            .map(Alias::new),
+        )
+        .values_panic([
+            "cccccccccccccccccccccccccccccccc".into(),
+            fixture.principal.user_id().get().into(),
+            fixture.principal.user_id().get().into(),
+            (WalletLedgerEntryType::AdminAdjustment as i16).into(),
+            10_000_i64.into(),
+            0_i64.into(),
+            10_000_i64.into(),
+            "Test administrator adjustment".into(),
+        ])
+        .to_owned();
+    fixture
+        .pool
+        .connection()
+        .execute(
+            fixture
+                .pool
+                .connection()
+                .get_database_backend()
+                .build(&credit),
+        )
+        .await?;
+    fixture
+        .repository
+        .precharge(reservation_id(0xd1), principal, quota(100))
+        .await?;
+    assert_eq!(reservation_count(&fixture.pool).await?, 1);
     fixture.close().await?;
     Ok(())
 }
