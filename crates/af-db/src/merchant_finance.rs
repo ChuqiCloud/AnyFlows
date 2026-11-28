@@ -13,7 +13,7 @@ use thiserror::Error;
 use time::{Date, PrimitiveDateTime, format_description};
 use tokio::time::timeout;
 
-use crate::{DatabasePool, QuotaRepositoryError};
+use crate::{DatabasePool, QuotaRepositoryError, WalletLedgerEntryType};
 
 const ACCOUNTS: &str = "merchant_finance_accounts";
 const RESERVATIONS: &str = "merchant_billing_reservations";
@@ -1230,8 +1230,10 @@ fn quota_error(error: MerchantFinanceError) -> QuotaRepositoryError {
     }
 }
 
-/// Conservative lower bound: all historical spending and outstanding reservations consume
-/// purchased credit first. Gifts, referrals, redemption and opening/admin credit never add backing.
+/// Conservative lower bound for balances that can support merchant settlement.
+/// Confirmed top-ups, opening balances, and positive admin adjustments are eligible. Redemption
+/// and referral credits are excluded, and all historical spending and reservations consume
+/// eligible balance first.
 pub(crate) async fn cash_backed_quota<C: ConnectionTrait>(
     connection: &C,
     user_id: i64,
@@ -1247,7 +1249,8 @@ pub(crate) async fn cash_backed_quota<C: ConnectionTrait>(
         .query_all(connection.get_database_backend().build(&query))
         .await
         .map_err(|_| QuotaRepositoryError::Query)?;
-    let mut purchased = 0_i128;
+    let mut paid_topups = 0_i128;
+    let mut platform_credits = 0_i128;
     let mut other_debits = 0_i128;
     for row in rows {
         let delta: i64 = row
@@ -1256,13 +1259,21 @@ pub(crate) async fn cash_backed_quota<C: ConnectionTrait>(
         let kind: i16 = row
             .try_get("", "entry_type")
             .map_err(|_| QuotaRepositoryError::Invariant)?;
-        if kind == 3 {
+        if kind == WalletLedgerEntryType::Topup as i16 {
             if delta < 0 {
                 return Err(QuotaRepositoryError::Invariant);
             }
-            purchased += i128::from(delta);
-        } else if delta < 0 {
-            other_debits -= i128::from(delta);
+            paid_topups += i128::from(delta);
+        } else {
+            if delta > 0
+                && (kind == WalletLedgerEntryType::OpeningBalance as i16
+                    || kind == WalletLedgerEntryType::AdminAdjustment as i16)
+            {
+                platform_credits += i128::from(delta);
+            }
+            if delta < 0 {
+                other_debits -= i128::from(delta);
+            }
         }
     }
     let paid = Query::select()
@@ -1287,8 +1298,8 @@ pub(crate) async fn cash_backed_quota<C: ConnectionTrait>(
         }
         confirmed += i128::from(quota);
     }
-    purchased = purchased.min(confirmed) - other_debits;
-    // A reversed merchant sale restores purchased backing without making admin gifts cash.
+    let mut backed = paid_topups.min(confirmed) + platform_credits - other_debits;
+    // A reversed merchant sale restores the backing previously reserved for it.
     let mut refunds = Query::select();
     refunds
         .column((Alias::new(RESERVATIONS), Alias::new("gross_quota")))
@@ -1315,9 +1326,9 @@ pub(crate) async fn cash_backed_quota<C: ConnectionTrait>(
         if restored < 0 {
             return Err(QuotaRepositoryError::Invariant);
         }
-        purchased += i128::from(restored);
+        backed += i128::from(restored);
     }
-    cash_lower_bound(purchased.max(0), used, frozen)
+    cash_lower_bound(backed.max(0), used, frozen)
 }
 
 fn cash_lower_bound(purchased: i128, used: i64, frozen: i64) -> Result<i64, QuotaRepositoryError> {
