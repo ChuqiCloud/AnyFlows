@@ -13,6 +13,10 @@
 - 调用日志在模型名和协议旁直接显示原始思考强度。([#151](https://github.com/ChuqiCloud/AnyFlows/pull/151))
 - 共享池增加顶栏入口，并调整市场页标题、厂商筛选和服务筛选布局。([#152](https://github.com/ChuqiCloud/AnyFlows/pull/152))
 
+### 修复
+
+- 管理员发放和初始化的余额现在可以用于共享池请求，修复余额充足时仍因商户结算额度校验而被拒绝的问题。([#154](https://github.com/ChuqiCloud/AnyFlows/pull/154))
+
 ### 升级与兼容
 
 - 本版本新增商户服务上架状态数据库迁移。升级前备份数据库、配置和计费 WAL，首次启动时自动执行迁移。
