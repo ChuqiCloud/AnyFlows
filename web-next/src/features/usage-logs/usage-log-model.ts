@@ -46,7 +46,7 @@ export type UsageLogFilters = {
 export type UsageLogSummary = {
   requestCount: number
   tokenCount: number
-  quota: number
+  quota: bigint
   averageFirstTokenMs: number | null
   /** 本页请求均摊到 60 秒窗口的每分钟请求数。 */
   rpm: number
@@ -119,13 +119,13 @@ export function filterFailedCallLogs(
 
 export function summarizeUsageLogs(logs: readonly UsageLogRow[]): UsageLogSummary {
   let tokenCount = 0
-  let quota = 0
+  let quota = 0n
   let firstTokenTotal = 0
   let firstTokenSamples = 0
 
   for (const log of logs) {
     tokenCount += usageLogTotalTokens(log)
-    quota += log.quota
+    quota += BigInt(log.quota)
     if (log.first_token_ms !== null) {
       firstTokenTotal += log.first_token_ms
       firstTokenSamples += 1

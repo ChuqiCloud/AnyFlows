@@ -6,7 +6,9 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use af_domain::{BillingReservationId, GatewayPrincipal, Operation, Protocol, Quota};
+use af_domain::{
+    AppliedPricingRatios, BillingReservationId, GatewayPrincipal, Operation, Protocol, Quota,
+};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter, Set, SqlErr, TransactionTrait,
     entity::prelude::TimeDateTimeWithTimeZone,
@@ -186,6 +188,7 @@ pub struct UsageLogWrite {
     source: UsageLogSource,
     semantics: UsageLogSemantics,
     quota: Quota,
+    applied_ratios: Option<AppliedPricingRatios>,
     audio_duration_nanoseconds: Option<i64>,
     video_duration_seconds: Option<i64>,
     video_resolution: Option<UsageLogVideoResolution>,
@@ -220,6 +223,7 @@ impl UsageLogWrite {
             source,
             semantics,
             quota,
+            applied_ratios: None,
             audio_duration_nanoseconds: None,
             video_duration_seconds: None,
             video_resolution: None,
@@ -233,6 +237,13 @@ impl UsageLogWrite {
             first_token_ms: None,
             duration_ms: None,
         }
+    }
+
+    /// 附加已用于本次结算的倍率；旧记录和未使用倍率的计费方式保持为空。
+    #[must_use]
+    pub const fn with_applied_ratios(mut self, ratios: Option<AppliedPricingRatios>) -> Self {
+        self.applied_ratios = ratios;
+        self
     }
 
     /// 附加可选音频时长事实；缺失与真实零值保持可区分。
@@ -543,6 +554,17 @@ fn usage_log_active_model(
     let event_key = event_key(write)?;
     let usage = write.usage;
     let organization = write.principal.organization_principal();
+    if write
+        .applied_ratios
+        .is_some_and(|ratios| !ratios.is_valid())
+    {
+        return Err(UsageLogRepositoryError::Invariant);
+    }
+    let applied_ratios = write
+        .applied_ratios
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|_| UsageLogRepositoryError::Invariant)?;
     Ok(usage_logs::ActiveModel {
         event_id: Set(event_key),
         event_type: Set(CONSUME_EVENT_TYPE),
@@ -579,6 +601,7 @@ fn usage_log_active_model(
         usage_source: Set(write.source.database_value()),
         usage_semantics: Set(write.semantics.database_value()),
         quota: Set(write.quota.units()),
+        applied_ratios: Set(applied_ratios),
         created_at: Set(TimeDateTimeWithTimeZone::now_utc()),
         ..Default::default()
     })
@@ -642,6 +665,14 @@ fn matches_write(existing: &usage_logs::Model, write: &UsageLogWrite) -> bool {
         && existing.usage_source == write.source.database_value()
         && existing.usage_semantics == write.semantics.database_value()
         && existing.quota == write.quota.units()
+        // 升级前已写入的任务日志可能再次结算回放，允许旧行缺少新增字段。
+        && existing.applied_ratios.as_ref().is_none_or(|stored| {
+            write
+                .applied_ratios
+                .and_then(|ratios| serde_json::to_value(ratios).ok())
+                .as_ref()
+                == Some(stored)
+        })
 }
 
 const fn protocol_database_value(protocol: Protocol) -> i16 {

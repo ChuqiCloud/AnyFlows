@@ -1,6 +1,8 @@
 use std::{error::Error, time::Duration};
 
-use af_domain::{BillingReservationId, GatewayPrincipal, GroupId, Quota, TokenId, UserId};
+use af_domain::{
+    AppliedPricingRatios, BillingReservationId, GatewayPrincipal, GroupId, Quota, TokenId, UserId,
+};
 use sea_orm::{ActiveModelTrait, EntityTrait, PaginatorTrait, Set, entity::prelude::Json};
 
 use crate::{
@@ -36,6 +38,36 @@ async fn identical_usage_log_replay_is_idempotent_and_conflict_is_rejected()
     );
     assert_eq!(
         repository.record(&usage_write(principal, 1, 8)).await,
+        Err(UsageLogRepositoryError::Conflict)
+    );
+    let ratios = AppliedPricingRatios::Platform {
+        group_micros: 1_250_000,
+        group_model_micros: 900_000,
+        peak_micros: 1_000_000,
+    };
+    assert_eq!(
+        repository
+            .record(&write.with_applied_ratios(Some(ratios)))
+            .await?,
+        UsageLogWriteOutcome::Existing
+    );
+    let recorded = usage_write(principal, 2, 7).with_applied_ratios(Some(ratios));
+    assert_eq!(
+        repository.record(&recorded).await?,
+        UsageLogWriteOutcome::Applied
+    );
+    assert_eq!(
+        repository.record(&recorded).await?,
+        UsageLogWriteOutcome::Existing
+    );
+    assert_eq!(
+        repository
+            .record(
+                &recorded.with_applied_ratios(Some(AppliedPricingRatios::Merchant {
+                    sales_micros: 900_000,
+                }))
+            )
+            .await,
         Err(UsageLogRepositoryError::Conflict)
     );
 

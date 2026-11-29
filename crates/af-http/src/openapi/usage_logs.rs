@@ -8,7 +8,8 @@ use crate::{
     management_error::ManagementErrorBody,
     management_usage_logs::{
         AdminFailedCallLogResponse, AdminUsageLogListResponse, AdminUsageLogResponse,
-        UserFailedCallLogResponse, UserUsageLogListResponse, UserUsageLogResponse,
+        UsageLogPricingRatiosResponse, UserFailedCallLogResponse, UserUsageLogListResponse,
+        UserUsageLogResponse,
     },
     openapi::schema::{
         AdminUsageLogBillingModeSchema, AdminUsageLogSemanticsSchema, AdminUsageLogSourceSchema,
@@ -74,6 +75,7 @@ fn list_user_usage_logs() {}
         AdminFailedCallLogResponse,
         AdminUsageLogResponse,
         AdminUsageLogListResponse,
+        UsageLogPricingRatiosResponse,
         UserUsageLogResponse,
         UserFailedCallLogResponse,
         UserUsageLogListResponse,

@@ -41,6 +41,7 @@ pub struct Model {
     pub usage_source: i16,
     pub usage_semantics: i16,
     pub quota: i64,
+    pub applied_ratios: Option<Json>,
     pub created_at: TimeDateTimeWithTimeZone,
 }
 

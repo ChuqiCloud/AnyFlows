@@ -1397,7 +1397,7 @@ async fn merchant_video_reservation(
 }
 
 #[tokio::test]
-async fn merchant_video_cash_batch_settles_once_after_restart_and_route_disable()
+async fn route_video_merchant_cash_batch_settles_once_after_restart_and_route_disable()
 -> Result<(), Box<dyn Error>> {
     let MerchantVideoFixture {
         fixture,
@@ -1505,6 +1505,21 @@ async fn merchant_video_cash_batch_settles_once_after_restart_and_route_disable(
     assert_eq!(settled.try_get::<i64>("", "gross_quota")?, 280_000);
     assert_eq!(settled.try_get::<i64>("", "commission_quota")?, 14_000);
     assert_eq!(settled.try_get::<i64>("", "net_quota")?, 266_000);
+    let usage_logs = af_db::AdminUsageLogRepository::new(
+        fixture.database.pool().clone(),
+        Duration::from_secs(5),
+    )?;
+    let (logs, _) = usage_logs
+        .list_for_user(fixture.principal.user_id(), None, 10)
+        .await?
+        .into_parts();
+    assert_eq!(logs.len(), 1);
+    assert_eq!(
+        logs[0].applied_ratios(),
+        Some(af_domain::AppliedPricingRatios::Merchant {
+            sales_micros: 500_000,
+        })
+    );
     let finance =
         MerchantFinanceRepository::new(fixture.database.pool().clone(), Duration::from_secs(5));
     let balance = finance.balance(merchants[0]).await?;

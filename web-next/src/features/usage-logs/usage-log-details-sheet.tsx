@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
 import { MerchantAttemptPath } from '@/features/merchant-pool/merchant-attempt-path'
-import { DetailSection } from './usage-log-detail-section'
-import { formatUsageDateLong, formatUsageLatency, formatUsageNumber, usageLatencyTone, type UsageLatencyKind } from './usage-log-format'
+import { DetailSection, type DetailItem } from './usage-log-detail-section'
+import { formatUsageDateLong, formatUsageLatency, formatUsageNumber, formatUsageRatio, usageLatencyTone, type UsageLatencyKind } from './usage-log-format'
 import { isAdminUsageLog, type UsageLogRow, usageLogCacheTokens, usageLogTotalTokens } from './usage-log-model'
 
 type UsageLogDetailsSheetProps = {
@@ -24,6 +24,23 @@ export function UsageLogDetailsSheet({ log, admin, showPrincipal = admin, format
   const locale = i18n.language
   const number = (value: number) => formatUsageNumber(value, locale)
   const latency = (value: number | null) => formatUsageLatency(value, locale)
+  const rates = log?.applied_ratios
+  const ratioItems: DetailItem[] = []
+  if (rates?.source === 'merchant') {
+    ratioItems.push({ label: t('usageLogs.detailFields.merchantSalesRatio'), value: formatUsageRatio(rates.sales_micros) })
+  } else if (rates?.source === 'platform') {
+    const { group_micros, group_model_micros, peak_micros } = rates
+    ratioItems.push({ label: t('usageLogs.detailFields.groupRatio'), value: formatUsageRatio(group_micros) })
+    if (group_model_micros !== '1000000' || peak_micros !== '1000000') {
+      ratioItems.push(
+        { label: t('usageLogs.detailFields.groupModelRatio'), value: formatUsageRatio(group_model_micros) },
+        { label: t('usageLogs.detailFields.peakRatio'), value: formatUsageRatio(peak_micros) },
+        { label: t('usageLogs.detailFields.effectiveRatio'), value: formatUsageRatio(group_micros, group_model_micros, peak_micros) },
+      )
+    }
+  } else if (log && log.billing_mode !== 'free') {
+    ratioItems.push({ label: t('usageLogs.detailFields.effectiveRatio'), value: t('usageLogs.values.notRecorded') })
+  }
   const latencyClass = (value: number | null, kind: UsageLatencyKind) => {
     const tone = usageLatencyTone(value, kind)
     return tone === 'success' ? 'text-success' : tone === 'warning' ? 'text-warning' : tone === 'destructive' ? 'text-destructive' : 'text-muted-foreground'
@@ -112,6 +129,7 @@ export function UsageLogDetailsSheet({ log, admin, showPrincipal = admin, format
                 items={[
                   { label: t('usageLogs.values.quota'), value: formatQuota(log.quota) },
                   { label: t('usageLogs.detailFields.billingMode'), value: t(`usageLogs.values.billingMode.${log.billing_mode}`) },
+                  ...ratioItems,
                   { label: t('usageLogs.detailFields.usageSource'), value: 'usage_source' in log ? t(`usageLogs.values.source.${log.usage_source}`) : t('usageLogs.values.notRecorded') },
                   { label: t('usageLogs.detailFields.usageSemantics'), value: 'usage_semantics' in log ? t(`usageLogs.values.semantics.${log.usage_semantics}`) : t('usageLogs.values.notRecorded') },
                 ]}

@@ -1,7 +1,7 @@
 use std::fmt;
 
 use af_domain::{
-    BillingReservationId, GatewayIdentity, GatewayPrincipal, Operation,
+    AppliedPricingRatios, BillingReservationId, GatewayIdentity, GatewayPrincipal, Operation,
     OrganizationServiceAccountRuntimeIdentity, Protocol, Quota,
 };
 use af_protocol::{
@@ -9,7 +9,7 @@ use af_protocol::{
     VideoDuration, VideoResolution,
 };
 
-use crate::BillingMode;
+use crate::{BillingMode, PricingRatios};
 
 /// 调用日志允许保存的请求标识最大字节数。
 pub const MAX_USAGE_REQUEST_ID_BYTES: usize = 128;
@@ -298,6 +298,7 @@ pub struct BillingUsageRecord {
     observation: BillingUsageObservation,
     billing_mode: BillingMode,
     quota: Quota,
+    applied_ratios: Option<AppliedPricingRatios>,
 }
 
 impl BillingUsageRecord {
@@ -353,6 +354,7 @@ impl BillingUsageRecord {
             observation: BillingUsageObservation::empty(),
             billing_mode,
             quota,
+            applied_ratios: None,
         }
     }
 
@@ -446,6 +448,34 @@ impl BillingUsageRecord {
     #[must_use]
     pub const fn observation(self) -> BillingUsageObservation {
         self.observation
+    }
+
+    /// 保留结算所用的倍率。商户快照将成交的销售倍率放在解析器的基础倍率位置。
+    #[must_use]
+    pub fn with_applied_ratios(mut self, ratios: Option<PricingRatios>) -> Self {
+        let merchant = self
+            .principal()
+            .and_then(GatewayPrincipal::merchant_billing_snapshot)
+            .is_some();
+        self.applied_ratios = ratios.map(|ratios| {
+            if merchant {
+                AppliedPricingRatios::Merchant {
+                    sales_micros: ratios.group().micros(),
+                }
+            } else {
+                AppliedPricingRatios::Platform {
+                    group_micros: ratios.group().micros(),
+                    group_model_micros: ratios.group_model().micros(),
+                    peak_micros: ratios.applied_peak().micros(),
+                }
+            }
+        });
+        self
+    }
+
+    #[must_use]
+    pub const fn applied_ratios(self) -> Option<AppliedPricingRatios> {
+        self.applied_ratios
     }
 
     /// 返回快照解析得到的最终计费模式。

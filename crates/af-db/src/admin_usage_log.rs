@@ -1,6 +1,8 @@
 use std::{fmt, time::Duration};
 
-use af_domain::{GroupId, OrganizationId, OrganizationTeamId, TokenId, UserId};
+use af_domain::{
+    AppliedPricingRatios, GroupId, OrganizationId, OrganizationTeamId, TokenId, UserId,
+};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use thiserror::Error;
 use tokio::time::timeout;
@@ -106,6 +108,7 @@ pub struct AdminUsageLogRecord {
     first_token_ms: Option<i64>,
     duration_ms: Option<i64>,
     quota: i64,
+    applied_ratios: Option<AppliedPricingRatios>,
     created_at: i64,
 }
 
@@ -260,6 +263,11 @@ impl AdminUsageLogRecord {
         self.quota
     }
 
+    #[must_use]
+    pub const fn applied_ratios(&self) -> Option<AppliedPricingRatios> {
+        self.applied_ratios
+    }
+
     /// 返回创建时间的 Unix 秒数。
     #[must_use]
     pub const fn created_at(&self) -> i64 {
@@ -293,12 +301,18 @@ impl AdminUsageLogRecord {
             .map(OrganizationTeamId::new)
             .transpose()
             .map_err(|_| record_internal_error(AdminUsageLogRepositoryError::Invariant))?;
+        let applied_ratios = model
+            .applied_ratios
+            .map(serde_json::from_value::<AppliedPricingRatios>)
+            .transpose()
+            .map_err(|_| record_internal_error(AdminUsageLogRepositoryError::Invariant))?;
         if model.id <= 0
             || model.event_type != 1
             || !matches!(model.billing_mode, 1..=3)
             || !matches!(model.usage_source, 1 | 2)
             || !matches!(model.usage_semantics, 1 | 2)
             || model.quota < 0
+            || applied_ratios.is_some_and(|ratios| !ratios.is_valid())
             || model
                 .audio_duration_nanoseconds
                 .is_some_and(|value| !(0..=MAX_AUDIO_DURATION_NANOSECONDS).contains(&value))
@@ -379,6 +393,7 @@ impl AdminUsageLogRecord {
             first_token_ms: model.first_token_ms,
             duration_ms: model.duration_ms,
             quota: model.quota,
+            applied_ratios,
             created_at: model.created_at.unix_timestamp(),
         })
     }

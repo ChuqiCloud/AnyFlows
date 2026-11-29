@@ -129,7 +129,8 @@ fn to_usage_log_write(record: BillingUsageRecord) -> Result<UsageLogWrite, Usage
         source,
         semantics,
         record.quota(),
-    );
+    )
+    .with_applied_ratios(record.applied_ratios());
     let audio_duration_nanoseconds = record
         .dimensions()
         .audio_duration()

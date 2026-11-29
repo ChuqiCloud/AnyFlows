@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
+import { DEFAULT_QUOTA_DISPLAY_POLICY, formatExactQuota, formatQuota } from '../src/lib/quota-display.ts'
 import {
   formatCompactRequestId,
   formatUsageLatency,
+  formatUsageRatio,
   usageLatencyTone,
 } from '../src/features/usage-logs/usage-log-format.ts'
 import {
@@ -87,11 +89,53 @@ test('当前页概览只聚合可见请求事实', () => {
   assert.deepEqual(summarizeUsageLogs(logs), {
     requestCount: 2,
     tokenCount: 4_200,
-    quota: 2_100,
+    quota: 2_100n,
     averageFirstTokenMs: 1_500,
     rpm: 0,
     tpm: 70,
   })
+})
+
+test('扣费按结算额度展示，小额换算不受钱包的小数位限制', () => {
+  const policy = {
+    ...DEFAULT_QUOTA_DISPLAY_POLICY,
+    mode: 'custom_unit',
+    quota_units_per_display_unit: '1000000',
+    unit_symbol: '¥',
+    symbol_position: 'prefix',
+    fraction_digits: 2,
+  }
+  assert.equal(formatQuota(123, policy, 'zh-CN'), '¥0.00')
+  assert.equal(formatExactQuota(123, policy, 'zh-CN'), '¥0.000123')
+  assert.equal(formatExactQuota(0, policy, 'zh-CN'), '¥0.00')
+  assert.equal(formatExactQuota(1_250_000, policy, 'zh-CN'), '¥1.25')
+  assert.equal(formatExactQuota(123, DEFAULT_QUOTA_DISPLAY_POLICY, 'zh-CN'), '123')
+})
+
+test('只有能精确换算成有限小数的扣费才展示自定义单位', () => {
+  const policy = {
+    ...DEFAULT_QUOTA_DISPLAY_POLICY,
+    mode: 'custom_unit',
+    quota_units_per_display_unit: '12',
+  }
+  assert.equal(formatExactQuota(1, policy, 'en-US'), undefined)
+  assert.equal(formatExactQuota(3, policy, 'en-US'), '0.25\u00a0积分')
+})
+
+test('结算倍率保留百万分比精度，组合倍率不经过浮点舍入', () => {
+  assert.equal(formatUsageRatio('0'), '0x')
+  assert.equal(formatUsageRatio('800000'), '0.8x')
+  assert.equal(formatUsageRatio('1000001'), '1.000001x')
+  assert.equal(formatUsageRatio('1200000', '750000', '2000000'), '1.8x')
+  assert.equal(formatUsageRatio('1000001', '1000001', '1000001'), '1.000003000003000001x')
+})
+
+test('日志合计超过 JavaScript 安全整数时仍保留每条记录的额度', () => {
+  const summary = summarizeUsageLogs([
+    { ...logs[0], quota: Number.MAX_SAFE_INTEGER },
+    { ...logs[1], quota: 2 },
+  ])
+  assert.equal(summary.quota, 9_007_199_254_740_993n)
 })
 
 test('失败日志筛选保留错误全文、请求 ID 与可空请求主体', () => {

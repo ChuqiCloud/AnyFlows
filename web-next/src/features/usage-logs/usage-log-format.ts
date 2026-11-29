@@ -2,6 +2,14 @@ export function formatUsageNumber(value: number, locale: string) {
   return new Intl.NumberFormat(locale).format(value)
 }
 
+export function formatUsageRatio(...micros: string[]) {
+  const fractionDigits = 6 * micros.length
+  const product = micros.reduce((value, ratio) => value * BigInt(ratio), 1n)
+  const scale = 10n ** BigInt(fractionDigits)
+  const fraction = (product % scale).toString().padStart(fractionDigits, '0').replace(/0+$/, '')
+  return `${product / scale}${fraction ? `.${fraction}` : ''}x`
+}
+
 export function formatUsageLatency(value: number | null, locale: string) {
   if (value === null) return '-'
   if (value < 1_000) return `${formatUsageNumber(value, locale)} ms`

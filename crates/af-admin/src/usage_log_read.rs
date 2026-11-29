@@ -7,7 +7,8 @@ use af_db::{
     UsageLogVideoResolution,
 };
 use af_domain::{
-    ChannelId, GroupId, Operation, OrganizationId, OrganizationTeamId, Protocol, TokenId, UserId,
+    AppliedPricingRatios, ChannelId, GroupId, Operation, OrganizationId, OrganizationTeamId,
+    Protocol, TokenId, UserId,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -354,6 +355,7 @@ pub struct AdminUsageLog {
     first_token_ms: Option<i64>,
     duration_ms: Option<i64>,
     quota: i64,
+    applied_ratios: Option<AppliedPricingRatios>,
     created_at: i64,
 }
 
@@ -508,6 +510,11 @@ impl AdminUsageLog {
         self.quota
     }
 
+    #[must_use]
+    pub const fn applied_ratios(&self) -> Option<AppliedPricingRatios> {
+        self.applied_ratios
+    }
+
     /// 返回创建时间的 Unix 秒数。
     #[must_use]
     pub const fn created_at(&self) -> i64 {
@@ -560,6 +567,7 @@ impl AdminUsageLog {
             first_token_ms: record.first_token_ms(),
             duration_ms: record.duration_ms(),
             quota: record.quota(),
+            applied_ratios: record.applied_ratios(),
             created_at: record.created_at(),
         })
     }
