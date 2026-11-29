@@ -2,6 +2,7 @@ use af_admin::{
     AdminFailedCallLog, AdminFailedCallLogPage, AdminUsageLog, AdminUsageLogListQuery,
     AdminUsageLogPage, AdminUsageLogReadError, UserFailedCallLog, UserFailedCallLogPage,
 };
+use af_domain::AppliedPricingRatios;
 use axum::{
     Json,
     extract::{Extension, RawQuery, State},
@@ -12,6 +13,40 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::{chat_completions::HttpState, management_error::ManagementError};
+
+/// 本次结算实际使用的倍率。各数值是十进制的百万分比整数，1000000 表示一倍。
+#[derive(Serialize, ToSchema)]
+#[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
+#[schema(as = UsageLogPricingRatios)]
+pub(crate) enum UsageLogPricingRatiosResponse {
+    Platform {
+        group_micros: String,
+        group_model_micros: String,
+        peak_micros: String,
+    },
+    Merchant {
+        sales_micros: String,
+    },
+}
+
+impl From<AppliedPricingRatios> for UsageLogPricingRatiosResponse {
+    fn from(ratios: AppliedPricingRatios) -> Self {
+        match ratios {
+            AppliedPricingRatios::Platform {
+                group_micros,
+                group_model_micros,
+                peak_micros,
+            } => Self::Platform {
+                group_micros: group_micros.to_string(),
+                group_model_micros: group_model_micros.to_string(),
+                peak_micros: peak_micros.to_string(),
+            },
+            AppliedPricingRatios::Merchant { sales_micros } => Self::Merchant {
+                sales_micros: sales_micros.to_string(),
+            },
+        }
+    }
+}
 
 #[derive(Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -88,6 +123,8 @@ pub(crate) struct AdminUsageLogResponse {
     usage_semantics: af_admin::AdminUsageLogSemantics,
     #[schema(minimum = 0)]
     quota: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    applied_ratios: Option<UsageLogPricingRatiosResponse>,
     /// Unix 秒时间戳。
     #[schema(minimum = 0)]
     created_at: i64,
@@ -189,6 +226,8 @@ pub(crate) struct UserUsageLogResponse {
     reasoning_tokens: i64,
     #[schema(minimum = 0)]
     quota: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    applied_ratios: Option<UsageLogPricingRatiosResponse>,
     created_at: i64,
 }
 
@@ -359,6 +398,7 @@ impl AdminUsageLogResponse {
             usage_source: log.source(),
             usage_semantics: log.semantics(),
             quota: log.quota(),
+            applied_ratios: log.applied_ratios().map(Into::into),
             created_at: log.created_at(),
         }
     }
@@ -423,6 +463,7 @@ impl UserUsageLogResponse {
             cache_creation_1h: usage.cache_creation_1h(),
             reasoning_tokens: usage.reasoning_tokens(),
             quota: log.quota(),
+            applied_ratios: log.applied_ratios().map(Into::into),
             created_at: log.created_at(),
         }
     }

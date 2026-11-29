@@ -5,7 +5,7 @@ use af_db::{
     GroupKeyAccessRepository, GroupKeySelectionMode, GroupModelPolicyRepository, QuotaRepository,
     RequestOutcomeRepository, UserRouteMemberWrite, UserRouteRepository, UserRouteWrite,
 };
-use af_domain::{UpstreamError, UserRouteStrategy};
+use af_domain::{AppliedPricingRatios, UpstreamError, UserRouteStrategy};
 
 #[derive(Clone, Copy)]
 enum FirstGroupResult {
@@ -217,14 +217,16 @@ async fn user_route_releases_first_group_then_bills_actual_successful_group() {
         .unwrap(),
     )
     .await;
-    let expected = pricing
+    let winning_snapshot = pricing
         .capture(
             "gpt-test",
             GroupId::new(3).unwrap(),
             GroupId::new(4).unwrap(),
             0,
         )
-        .unwrap()
+        .unwrap();
+    let winning_ratios = winning_snapshot.ratios();
+    let expected = winning_snapshot
         .resolver()
         .resolve(&PricingContext::new(&usage()))
         .unwrap()
@@ -273,6 +275,14 @@ async fn user_route_releases_first_group_then_bills_actual_successful_group() {
             GroupId::new(3).unwrap()
         );
         assert_eq!(records[0].quota(), expected);
+        assert_eq!(
+            records[0].applied_ratios(),
+            Some(AppliedPricingRatios::Platform {
+                group_micros: winning_ratios.group().micros(),
+                group_model_micros: winning_ratios.group_model().micros(),
+                peak_micros: winning_ratios.applied_peak().micros(),
+            })
+        );
     }
     let backend = database.seed().get_database_backend();
     let reservations = database

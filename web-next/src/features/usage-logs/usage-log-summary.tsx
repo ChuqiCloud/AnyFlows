@@ -4,7 +4,7 @@ import type { UsageLogSummary as UsageLogSummaryValue } from './usage-log-model'
 
 type UsageLogSummaryProps = {
   summary: UsageLogSummaryValue
-  formatQuota: (value: number) => string
+  formatQuota: (value: bigint) => string
   /** 启用时间范围时把范围本身也列出来，避免只看数字不知道口径。 */
   range?: { label: string; value: string }
 }

@@ -49,12 +49,13 @@ const usageLog = {
   cache_creation_1h: 0, reasoning_tokens: 20, audio_input_tokens: 0, audio_output_tokens: 0,
   audio_duration_nanoseconds: null, video_duration_seconds: null, video_resolution: null,
   quota: 100, created_at: Math.floor(Date.now() / 1000),
+  applied_ratios: { source: 'platform', group_micros: '1200000', group_model_micros: '750000', peak_micros: '2000000' },
 }
 const usageLogs = [
   usageLog,
-  { ...usageLog, id: 102, request_id: 'ci-usage-log-2', model: 'ci-reasoning-off', reasoning_effort: 'none', reasoning_tokens: 0 },
+  { ...usageLog, id: 102, request_id: 'ci-usage-log-2', model: 'ci-reasoning-off', reasoning_effort: 'none', reasoning_tokens: 0, applied_ratios: { source: 'merchant', sales_micros: '800000' } },
   { ...usageLog, id: 103, request_id: 'ci-usage-log-3', model: 'ci-reasoning-budget', protocol: 'anthropic', operation: 'chat', reasoning_effort: null, reasoning_budget_tokens: 2048 },
-  { ...usageLog, id: 104, request_id: 'ci-usage-log-4', model: 'ci-reasoning-unspecified', reasoning_effort: null },
+  { ...usageLog, id: 104, request_id: 'ci-usage-log-4', model: 'ci-reasoning-unspecified', reasoning_effort: null, applied_ratios: undefined },
 ]
 const site = {
   site_name: 'CI AnyFlows', public_base_url: 'https://gateway.example.test/',
@@ -438,6 +439,7 @@ try {
   const explicitEffort = explicitEffortRow.getByTitle(effortTitle, { exact: true })
   await explicitEffort.waitFor()
   assert.equal(await explicitEffort.textContent(), 'xhigh')
+  await explicitEffortRow.getByText('· 实际 1.8x', { exact: true }).waitFor()
   const cells = await Promise.all([
     explicitEffortRow.getByText('ci-reasoning-effort', { exact: true }).boundingBox(),
     explicitEffortRow.getByText(label('usageLogs.protocol.open_ai_responses'), { exact: true }).boundingBox(),
@@ -449,11 +451,13 @@ try {
   const center = box => box.y + box.height / 2
   assert.ok(Math.abs(center(modelBox) - center(effortBox)) <= 2 && Math.abs(center(protocolBox) - center(effortBox)) <= 2, 'Model, protocol and effort share one line')
   await usageRow('ci-reasoning-off').getByText('none', { exact: true }).waitFor()
+  await usageRow('ci-reasoning-off').getByText('· 商户 0.8x', { exact: true }).waitFor()
   await usageRow('ci-reasoning-budget').waitFor()
   assert.equal(await usageRow('ci-reasoning-budget').getByTitle(effortTitle, { exact: true }).count(), 0, 'A fixed token budget does not produce a label')
   assert.equal(await usageRow('ci-reasoning-budget').getByText(/思考预算/).count(), 0, 'A fixed token budget is omitted from the model cell')
   await usageRow('ci-reasoning-unspecified').waitFor()
   assert.equal(await usageRow('ci-reasoning-unspecified').getByTitle(effortTitle, { exact: true }).count(), 0, 'Reasoning token usage does not imply a requested effort')
+  assert.equal(await usageRow('ci-reasoning-unspecified').getByText(/\d+x/).count(), 0, 'Historical calls do not infer a multiplier')
   await page.screenshot({ path: resolve(screenshots, 'usage-log-reasoning.png'), fullPage: true, animations: 'disabled' })
 
   // A first create failure must be visible even though no order was returned,

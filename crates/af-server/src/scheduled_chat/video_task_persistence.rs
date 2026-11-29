@@ -1270,14 +1270,17 @@ impl PersistentVideoTaskCoordinator {
         }
         self.billing_ports
             .usage
-            .persist(BillingUsageRecord::for_per_call(
-                billing.reservation_id(),
-                claim
-                    .principal()
-                    .with_routing_group_id(billing.target_group_id()),
-                dimensions,
-                actual_quota,
-            ))
+            .persist(
+                BillingUsageRecord::for_per_call(
+                    billing.reservation_id(),
+                    claim
+                        .principal()
+                        .with_routing_group_id(billing.target_group_id()),
+                    dimensions,
+                    actual_quota,
+                )
+                .with_applied_ratios(Some(pricing.ratios())),
+            )
             .await
             .map_err(|_| PersistentVideoTaskError::Billing)
     }

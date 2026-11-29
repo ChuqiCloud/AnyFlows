@@ -86,6 +86,7 @@ async fn snapshot_uses_half_open_window_and_excludes_deleted_channels() -> Resul
             usage_source: Set(source),
             usage_semantics: Set(1),
             quota: Set(quota),
+            applied_ratios: Set(None),
             created_at: Set(created_at),
         }
         .insert(pool.connection())
@@ -694,6 +695,7 @@ async fn runtime_cache_totals_normalize_semantics_and_exclude_estimates()
             usage_source: Set(source),
             usage_semantics: Set(semantics),
             quota: Set(0),
+            applied_ratios: Set(None),
             created_at: Set(created_at),
         }
         .insert(pool.connection())

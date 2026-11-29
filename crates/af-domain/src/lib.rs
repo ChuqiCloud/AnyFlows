@@ -6,6 +6,9 @@ mod billing_contract;
 mod billing_runtime;
 mod merchant_billing;
 pub use merchant_billing::{MerchantBillingSnapshot, MerchantBillingSnapshotError};
+
+mod usage_pricing;
+pub use usage_pricing::AppliedPricingRatios;
 mod channel;
 mod channel_capability;
 mod client_profile;
