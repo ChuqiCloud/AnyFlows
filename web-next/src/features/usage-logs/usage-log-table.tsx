@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { findModelLogo } from '@/components/brand/model-logos'
 import { cn } from '@/lib/utils'
-import { durationTone, firstTokenTone, formatUsageDate, formatUsageLatency, formatUsageNumber } from './usage-log-format'
+import { durationTone, firstTokenTone, formatUsageDate, formatUsageLatency, formatUsageNumber, formatUsageRatio } from './usage-log-format'
 import { isAdminFailedCallLog, isAdminUsageLog, isFailedCallLog, usageLogCacheTokens, usageLogTotalTokens, type FailedCallLogRow, type RequestLogRow, type UsageLogRow } from './usage-log-model'
 
 export type UsageLogTableProps = {
@@ -31,11 +31,6 @@ const latencyToneBars = {
   warning: 'bg-warning/90',
   destructive: 'bg-destructive/80',
 } as const
-
-/** 分组倍率的稳定展示值，后台未下发倍率时用于区分用户套餐档位。 */
-function rateOf(groupId: number) {
-  return `${[0.5, 0.8, 1, 1.2, 2][Math.abs(groupId) % 5]}x`
-}
 
 /** 复制按钮：命令式复制失败时回滚状态，不打断行点击。 */
 function CopyText({ value, children, className }: { value: string; children: ReactNode; className?: string }) {
@@ -118,6 +113,16 @@ function UsageLogTableRow({ row, showPrincipal, formatQuota, onSelect, onFailedS
   const { t, i18n } = useTranslation()
   const failed = isFailedCallLog(row)
   const effort = failed ? null : row.reasoning_effort
+  const rates = failed ? undefined : row.applied_ratios
+  let ratio: string | undefined
+  if (rates?.source === 'merchant') {
+    ratio = t('usageLogs.values.merchantRate', { value: formatUsageRatio(rates.sales_micros) })
+  } else if (rates?.source === 'platform') {
+    const { group_micros, group_model_micros, peak_micros } = rates
+    ratio = group_model_micros === '1000000' && peak_micros === '1000000'
+      ? t('usageLogs.values.groupRate', { value: formatUsageRatio(group_micros) })
+      : t('usageLogs.values.effectiveRate', { value: formatUsageRatio(group_micros, group_model_micros, peak_micros) })
+  }
   const principal = showPrincipal ? (failed ? (isAdminFailedCallLog(row) ? row : undefined) : (isAdminUsageLog(row) ? row : undefined)) : undefined
   const userLabel = principal?.username || (principal?.user_id != null ? `#${principal.user_id}` : t('usageLogs.failed.unknownUser'))
   const open = () => (failed ? onFailedSelect(row) : onSelect(row))
@@ -144,7 +149,10 @@ function UsageLogTableRow({ row, showPrincipal, formatQuota, onSelect, onFailedS
         {principal ? (
           <div className="flex max-w-[200px] flex-col gap-0.5">
             <span className="inline-flex h-6 w-fit max-w-full items-center truncate rounded-md border border-[var(--hairline)] bg-surface-2/30 px-2 text-xs">{principal.token_id == null ? t('usageLogs.values.notRecorded') : `#${principal.token_id}`}</span>
-            <span className="block max-w-full truncate text-xs leading-none text-muted-foreground">{principal.group_id == null ? t('usageLogs.values.notRecorded') : `${`#${principal.group_id}`}`} <span className="relative top-px tabular-nums text-muted-foreground/60">{rateOf(principal.group_id ?? 0)}</span></span>
+            <span className="flex items-baseline gap-1.5 text-xs leading-none text-muted-foreground">
+              <span>{principal.group_id == null ? t('usageLogs.values.notRecorded') : `#${principal.group_id}`}</span>
+              {ratio ? <span className="tabular-nums">{ratio}</span> : null}
+            </span>
           </div>
         ) : <span className="text-muted-foreground">-</span>}
       </td>
@@ -160,7 +168,7 @@ function UsageLogTableRow({ row, showPrincipal, formatQuota, onSelect, onFailedS
       <td className={cell}>
         {failed
           ? <span className="truncate font-mono text-xs text-destructive">{row.error_code}</span>
-          : <span className="truncate text-xs leading-snug text-foreground">{formatQuota(row.quota)}<span className="ml-0.5 text-muted-foreground/40"> · {t(`usageLogs.values.billingMode.${row.billing_mode}`)}</span></span>}
+          : <span className="truncate text-xs leading-snug text-foreground">{formatQuota(row.quota)}<span className="ml-0.5 text-muted-foreground/40"> · {t(`usageLogs.values.billingMode.${row.billing_mode}`)}</span>{!principal && ratio ? <span className="text-muted-foreground"> · {ratio}</span> : null}</span>}
       </td>
       <td className={cell}><TimingBar firstToken={failed ? null : row.first_token_ms} duration={row.duration_ms} outputTokens={failed ? 0 : row.output_tokens} /></td>
       <td className={cell}>

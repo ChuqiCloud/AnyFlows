@@ -244,9 +244,8 @@ impl BillingAudioService {
                 ),
             );
         }
-        let plan = BillingRequestPlan::prepare(snapshot.resolver(), &upper_bound)
-            .map_err(map_lifecycle_error)?
-            .with_contract_price(snapshot.contract_price());
+        let plan = BillingRequestPlan::prepare_snapshot(&snapshot, &upper_bound)
+            .map_err(map_lifecycle_error)?;
         let reservation_id = new_reservation_id()?;
         let mut lifecycle = start_lifecycle(self, plan, *principal, reservation_id).await?;
 

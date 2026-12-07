@@ -48550,6 +48550,16 @@
             "format": "int64",
             "minimum": 0
           },
+          "applied_ratios": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UsageLogPricingRatios"
+              }
+            ]
+          },
           "created_at": {
             "type": "integer",
             "format": "int64",
@@ -59672,6 +59682,55 @@
           "count_tokens"
         ]
       },
+      "UsageLogPricingRatios": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "group_micros",
+              "group_model_micros",
+              "peak_micros",
+              "source"
+            ],
+            "properties": {
+              "group_micros": {
+                "type": "string"
+              },
+              "group_model_micros": {
+                "type": "string"
+              },
+              "peak_micros": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "platform"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "sales_micros",
+              "source"
+            ],
+            "properties": {
+              "sales_micros": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "merchant"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "本次结算实际使用的倍率。各数值是十进制的百万分比整数，1000000 表示一倍。"
+      },
       "UsageLogProtocol": {
         "type": "string",
         "enum": [
@@ -61810,6 +61869,16 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "applied_ratios": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UsageLogPricingRatios"
+              }
+            ]
           },
           "created_at": {
             "type": "integer",

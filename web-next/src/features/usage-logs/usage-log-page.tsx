@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { DataTablePagination } from '@/components/data-table/data-table-pagination'
 import { useCursorPagination } from '@/components/data-table/use-table-pagination'
+import { formatExactQuota, formatRawQuota } from '@/lib/quota-display'
 import { cn } from '@/lib/utils'
 import { useBalanceDisplay } from '@/features/site-settings/use-balance-display'
 import { navigateTo } from '@/lib/router-navigation'
@@ -88,7 +89,9 @@ function TimeRangePicker({ range, onChange }: { range: UsageLogRange; onChange: 
 
 export function UsageLogPage({ admin }: UsageLogPageProps) {
   const { t, i18n } = useTranslation()
-  const { formatQuota } = useBalanceDisplay()
+  const { formatQuota, policy } = useBalanceDisplay()
+  const formatCharge = (value: number | bigint) => formatExactQuota(value, policy, i18n.language)
+    ?? t('usageLogs.values.rawCharge', { value: formatRawQuota(value, i18n.language) })
   const pagination = useCursorPagination<number>()
   const failedPagination = useCursorPagination<number>()
   const [draft, setDraft] = useState(emptyFilters)
@@ -212,9 +215,9 @@ export function UsageLogPage({ admin }: UsageLogPageProps) {
               </div>
             </form>
 
-            {summaryHidden ? null : <UsageLogSummary summary={summary} formatQuota={formatQuota} range={range.start == null && range.end == null ? undefined : { label: t('usageLogs.summary.range'), value: `${range.start == null ? '…' : new Date(range.start * 1000).toLocaleString(i18n.language, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })} ~ ${range.end == null ? '…' : new Date(range.end * 1000).toLocaleString(i18n.language, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}` }} />}
+            {summaryHidden ? null : <UsageLogSummary summary={summary} formatQuota={formatCharge} range={range.start == null && range.end == null ? undefined : { label: t('usageLogs.summary.range'), value: `${range.start == null ? '…' : new Date(range.start * 1000).toLocaleString(i18n.language, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })} ~ ${range.end == null ? '…' : new Date(range.end * 1000).toLocaleString(i18n.language, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}` }} />}
 
-            <UsageLogTable logs={requestLogs} showPrincipal={admin} filtered={hasFilters} formatQuota={formatQuota} onSelect={openLog} onFailedSelect={openFailedLog} onUserSelect={openUser} />
+            <UsageLogTable logs={requestLogs} showPrincipal={admin} filtered={hasFilters} formatQuota={formatCharge} onSelect={openLog} onFailedSelect={openFailedLog} onUserSelect={openUser} />
           </div>
         </div>
       )}
@@ -235,7 +238,7 @@ export function UsageLogPage({ admin }: UsageLogPageProps) {
         />
       ) : null}
 
-      <UsageLogDetailsSheet log={selectedLog} admin={admin} formatQuota={formatQuota} onOpenChange={(open) => !open && setSelectedLog(undefined)} onTraceOpen={openTrace} onUserSelect={openUser} />
+      <UsageLogDetailsSheet log={selectedLog} admin={admin} formatQuota={formatCharge} onOpenChange={(open) => !open && setSelectedLog(undefined)} onTraceOpen={openTrace} onUserSelect={openUser} />
       <FailedCallLogDetailsSheet log={selectedFailedLog} admin={admin} onOpenChange={(open) => !open && setSelectedFailedLog(undefined)} onTraceOpen={openTrace} onUserSelect={openUser} />
       {admin ? <UsageLogUserSheet userId={selectedUserId} formatQuota={formatQuota} onOpenChange={(open) => !open && setSelectedUserId(undefined)} /> : null}
     </div>

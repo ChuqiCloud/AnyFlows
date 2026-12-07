@@ -13,7 +13,7 @@ use thiserror::Error;
 
 use crate::{
     BillingMode, BillingSession, BillingSessionError, BillingSessionState, PricingContext,
-    PricingError, PricingResolver, RefundSignalPort,
+    PricingError, PricingRatios, PricingResolver, RefundSignalPort, RequestPricingSnapshot,
 };
 
 mod ports;
@@ -47,6 +47,7 @@ pub struct BillingRequestPlan {
     resolver: Arc<dyn PricingResolver>,
     mode: PlanMode,
     contract_price: Option<BillingContractPriceSnapshot>,
+    applied_ratios: Option<PricingRatios>,
 }
 
 impl BillingRequestPlan {
@@ -74,7 +75,21 @@ impl BillingRequestPlan {
             resolver,
             mode,
             contract_price: None,
+            applied_ratios: None,
         })
+    }
+
+    /// 从同一个定价快照构造解析器与审计倍率。显式免费和合同价不应用分组倍率。
+    pub fn prepare_snapshot(
+        snapshot: &RequestPricingSnapshot,
+        estimated_usage: &Usage,
+    ) -> Result<Self, BillingLifecycleError> {
+        let mut plan = Self::prepare(snapshot.resolver(), estimated_usage)?
+            .with_contract_price(snapshot.contract_price());
+        if plan.billing_mode() != BillingMode::Free && plan.contract_price().is_none() {
+            plan.applied_ratios = Some(snapshot.ratios());
+        }
+        Ok(plan)
     }
 
     /// 绑定请求快照命中的企业合同价，随后只能随本计划进入预扣。
@@ -84,6 +99,9 @@ impl BillingRequestPlan {
         contract_price: Option<BillingContractPriceSnapshot>,
     ) -> Self {
         self.contract_price = contract_price;
+        if contract_price.is_some() {
+            self.applied_ratios = None;
+        }
         self
     }
 
@@ -127,6 +145,7 @@ impl BillingRequestPlan {
             identity: GatewayIdentity::User(principal),
             event_id,
             resolver: self.resolver,
+            applied_ratios: self.applied_ratios,
             state: LifecycleState::Free,
             settlement_port: None,
             usage_port,
@@ -149,6 +168,7 @@ impl BillingRequestPlan {
             identity: GatewayIdentity::User(principal),
             event_id: reservation_id,
             resolver: self.resolver,
+            applied_ratios: self.applied_ratios,
             state: LifecycleState::Metered {
                 billing_mode,
                 session: BillingSession::from_reserved(reservation_id, refund_port),
@@ -173,6 +193,7 @@ impl BillingRequestPlan {
             identity: GatewayIdentity::ServiceAccount(identity),
             event_id,
             resolver: self.resolver,
+            applied_ratios: self.applied_ratios,
             state: LifecycleState::Free,
             settlement_port: None,
             usage_port,
@@ -199,6 +220,7 @@ impl BillingRequestPlan {
             identity: GatewayIdentity::ServiceAccount(identity),
             event_id: reservation_id,
             resolver: self.resolver,
+            applied_ratios: self.applied_ratios,
             state: LifecycleState::Metered {
                 billing_mode,
                 session: BillingSession::from_reserved(reservation_id, bound.clone()),
@@ -260,6 +282,7 @@ pub struct BillingRequestLifecycle {
     identity: GatewayIdentity,
     event_id: BillingReservationId,
     resolver: Arc<dyn PricingResolver>,
+    applied_ratios: Option<PricingRatios>,
     state: LifecycleState,
     settlement_port: Option<Arc<dyn BillingSettlementPort>>,
     usage_port: Arc<dyn UsageRecordPort>,
@@ -380,7 +403,8 @@ impl BillingRequestLifecycle {
                     price.billing_mode(),
                     price.quota(),
                 )
-                .with_observation(observation),
+                .with_observation(observation)
+                .with_applied_ratios(self.applied_ratios),
             )
         };
         let settlement_port = self.settlement_port.clone();

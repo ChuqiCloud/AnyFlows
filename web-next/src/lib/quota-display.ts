@@ -47,6 +47,43 @@ export function formatQuota(
     ? formatGroupedInteger(integer, locale)
     : `${formatGroupedInteger(integer, locale)}.${fraction.toString().padStart(fractionDigits, '0')}`
 
+  return formatCustomUnit(number, sign, policy)
+}
+
+/** 循环小数无法精确展示时，由调用方改用原始额度。 */
+export function formatExactQuota(
+  quota: bigint | number | string,
+  policy: QuotaDisplayPolicy,
+  locale?: string,
+): string | undefined {
+  const quotaValue = parseInteger(quota)
+  if (policy.mode === 'quota') return formatGroupedInteger(quotaValue, locale)
+
+  const denominator = parsePositiveInteger(policy.quota_units_per_display_unit)
+  const negative = quotaValue < 0n
+  const absolute = negative ? -quotaValue : quotaValue
+  let remainder = absolute % denominator
+
+  // 分子约掉分母中除 2 和 5 以外的因数后，结果才是有限小数。
+  let otherFactors = denominator
+  while (otherFactors % 2n === 0n) otherFactors /= 2n
+  while (otherFactors % 5n === 0n) otherFactors /= 5n
+  if (remainder % otherFactors !== 0n) return undefined
+
+  let fraction = ''
+  while (remainder !== 0n) {
+    remainder *= 10n
+    fraction += (remainder / denominator).toString()
+    remainder %= denominator
+  }
+
+  fraction = fraction.padEnd(normalizeFractionDigits(policy.fraction_digits), '0')
+  const integer = formatGroupedInteger(absolute / denominator, locale)
+  const number = fraction ? `${integer}.${fraction}` : integer
+  return formatCustomUnit(number, negative ? '-' : '', policy)
+}
+
+function formatCustomUnit(number: string, sign: string, policy: QuotaDisplayPolicy): string {
   return policy.symbol_position === 'prefix'
     ? `${sign}${policy.unit_symbol}${number}`
     : `${sign}${number}\u00a0${policy.unit_symbol}`
