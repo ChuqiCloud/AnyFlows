@@ -816,9 +816,22 @@ mod tests {
         let server = tokio::spawn(async move {
             let (mut stream, _) = proxy.accept().await.unwrap();
             let request = read_request_head(&mut stream).await;
-            assert!(
-                request.starts_with("GET http://public.example/responses?mode=proxy HTTP/1.1\r\n")
+            let request_line = request.lines().next().expect("代理请求缺少请求行");
+            let mut request_parts = request_line.split_whitespace();
+            assert_eq!(
+                request_parts.next(),
+                Some("GET"),
+                "代理请求方法不正确: {request_line:?}"
             );
+            let request_target = request_parts.next().expect("代理请求缺少目标地址");
+            let request_target = Url::parse(request_target).expect("代理请求目标应为绝对 URI");
+            assert_eq!(request_target.scheme(), "http");
+            assert_eq!(request_target.host_str(), Some("public.example"));
+            assert_eq!(request_target.port_or_known_default(), Some(80));
+            assert_eq!(request_target.path(), "/responses");
+            assert_eq!(request_target.query(), Some("mode=proxy"));
+            assert_eq!(request_parts.next(), Some("HTTP/1.1"));
+            assert!(request_parts.next().is_none(), "代理请求行包含多余字段");
             assert_eq!(
                 request_header(&request, "authorization"),
                 Some("Bearer proxy-secret")
