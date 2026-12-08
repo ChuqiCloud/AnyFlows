@@ -64,6 +64,7 @@ const site = {
   balance_display: { mode: 'quota', unit_name: '算力积分', unit_symbol: '积分', quota_units_per_display_unit: '10000', symbol_position: 'suffix', fraction_digits: 0 },
   authentication: { password_login_enabled: true, registration_enabled: false, registration_email_required: false, oauth_providers: [], turnstile_site_key: null },
 }
+let navigationVersion = 1
 const subscriptionPlan = {
   plan_id: 'ci-subscription-plan', name: 'CI subscription plan', quota_amount: 100000,
   cycle: 'monthly', plan_version: 1, price_provider: 'epay', price_currency: 'CNY', price_amount_minor: 1000,
@@ -163,6 +164,16 @@ try {
     const token = request.headers().authorization || ''
     const role = token.includes('ci-admin') ? 'admin' : token.includes('ci-user') ? 'user' : 'public'
     requests.push({ path, role })
+    if (path === '/api/admin/site-settings/navigation' && request.method() === 'PUT' && role === 'admin') {
+      const { navigation, expected_version } = request.postDataJSON()
+      assert.equal(expected_version, navigationVersion)
+      site.navigation = navigation
+      navigationVersion += 1
+      return route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ...site, version: navigationVersion }),
+      })
+    }
     if (path === '/api/admin/email-settings' && request.method() === 'PUT' && role === 'admin') {
       const { html_templates, ...body } = request.postDataJSON()
       emailSettingsWrites.push(html_templates)
@@ -258,6 +269,7 @@ try {
     let data
     switch (path) {
       case '/api/site': data = site; break
+      case '/api/admin/site-settings': data = { ...site, version: navigationVersion }; break
       case '/api/setup/status': data = { setup_required: false }; break
       case '/api/announcements': data = { entries: [] }; break
       case '/api/public/service-status': data = publicStatusMode === 'insufficient_data'
@@ -746,6 +758,54 @@ try {
   await page.getByRole('heading', { name: label('tokens.title'), exact: true }).waitFor()
   await visibleNav().waitFor({ state: 'hidden' })
   await page.screenshot({ path: resolve(screenshots, 'admin-system-mobile.png'), fullPage: true, animations: 'disabled' })
+  // An administrator can hide header and workspace entries independently.
+  await page.setViewportSize({ width: 1280, height: 960 })
+  const settingsPath = '/console/system-settings/navigation'
+  await open(settingsPath, 'admin')
+  const headerSwitch = key => page.getByRole('group', { name: '内置顶栏入口' })
+    .getByRole('switch', { name: key, exact: true })
+  const sidebarSwitch = key => page.getByRole('group', { name: '内置工作台侧栏入口' })
+    .getByRole('switch', { name: label(`nav.${key}`), exact: true })
+  const saveNav = async () => {
+    const response = page.waitForResponse(res => (
+      new URL(res.url()).pathname === '/api/admin/site-settings/navigation' && res.request().method() === 'PUT'
+    ))
+    await page.getByRole('button', { name: '保存导航', exact: true }).click()
+    assert.ok((await response).ok())
+  }
+  const sharedPool = label('nav.sharedPool')
+  await headerSwitch(sharedPool).waitFor()
+  assert.equal(await headerSwitch(sharedPool).isChecked(), true)
+  assert.equal(await sidebarSwitch('merchantPool').isChecked(), true)
+  await headerSwitch(sharedPool).click()
+  await headerSwitch(publicStatusCopy.title).click()
+  await sidebarSwitch('playground').click()
+  await saveNav()
+  assert.deepEqual(site.navigation.hidden_header_items, ['merchantPool', 'status'])
+  assert.deepEqual(site.navigation.hidden_sidebar_items, ['playground'])
+
+  await open('/status')
+  await page.getByRole('heading', { name: publicStatusCopy.title, exact: true }).waitFor()
+  const publicHeader = page.locator('header')
+  await publicHeader.locator('a[href="/models"]:visible').waitFor()
+  await publicHeader.locator('a[href="/status"]:visible').waitFor({ state: 'hidden' })
+
+  await open('/console/playground', 'user')
+  await composer.waitFor()
+  await item('merchantPool').waitFor()
+  await page.getByText(sharedPool, { exact: true }).waitFor({ state: 'hidden' })
+  assert.equal(await item('playground').count(), 0)
+
+  await open(settingsPath, 'admin')
+  await item('siteNavigation').waitFor()
+  await headerSwitch(sharedPool).click()
+  await headerSwitch(publicStatusCopy.title).click()
+  await saveNav()
+  assert.deepEqual(site.navigation.hidden_header_items, [])
+
+  await open('/console/playground', 'user')
+  await item('merchantPool').waitFor()
+  await page.getByText(sharedPool, { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log('Navigation browser checks passed for web-next: live public status and low-sample suppression, landing, language, user overview, subscription create failure and retry, terminal subscription orders after redirect, Playground composer layout and cancellation, group ratio input focus, administrator groups, and mobile drawer.')
 } catch (error) {

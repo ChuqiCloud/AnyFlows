@@ -3409,6 +3409,8 @@ export type SiteNavigation = {
     header_links: Array<SiteNavigationLink>;
     footer_groups: Array<SiteNavigationGroup>;
     sidebar_links: Array<SiteSidebarLink>;
+    hidden_header_items?: Array<string> | null;
+    hidden_sidebar_items?: Array<string> | null;
 };
 export type SiteNavigationGroup = {
     title: string;

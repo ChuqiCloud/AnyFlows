@@ -51,6 +51,7 @@ export function AppShell({ children, currentUser, onLogout }: AppShellProps) {
    * 侧栏与正文不会出现“看着是 A 板块、内容却是 B 页面”的错位。
    */
   const navigationPath = pathname === '/console/channel-models' ? '/console/channels' : pathname
+  const hasSidebar = items.length > 0
   const activeSectionKey = findSidebarSectionKeyByPath(items, navigationPath)
   const expandedKeys = findSidebarParentKeysByPath(items, navigationPath)
   const openSection = (key: string) => {
@@ -91,15 +92,15 @@ export function AppShell({ children, currentUser, onLogout }: AppShellProps) {
       {/* 内容区铺满可用宽度，内边距留在滚动容器上，滚动时留白不跟着跳。 */}
       <ModuleShell
         contentClassName="min-w-0 flex-1 overflow-auto px-4 py-4 md:px-5"
-        navbar={<Navbar currentUser={currentUser} onLogout={onLogout} onOpenNavigation={() => setNavigationOpen(true)} />}
+        navbar={<Navbar currentUser={currentUser} onLogout={onLogout} onOpenNavigation={hasSidebar ? () => setNavigationOpen(true) : undefined} />}
         sidebarClassName="hidden shrink-0 md:block"
-        sidebar={sidebar()}
+        sidebar={hasSidebar ? sidebar() : undefined}
       >
         <AnnouncementStrip />
         <div className="w-full">{children}</div>
       </ModuleShell>
       {/* 手机端沿用 acmeidc 的抽屉导航：整屏高度、底部留出安全区，抽屉宽度不超过视口。 */}
-      <Drawer hideCloseButton isOpen={navigationOpen} placement="left" size="xs" onClose={() => setNavigationOpen(false)}>
+      <Drawer hideCloseButton isOpen={hasSidebar && navigationOpen} placement="left" size="xs" onClose={() => setNavigationOpen(false)}>
         <DrawerContent className="h-dvh max-w-[min(20rem,calc(100vw-2rem))] pb-[env(safe-area-inset-bottom)]" aria-label={t('nav.label')}>
           {sidebar(true)}
         </DrawerContent>

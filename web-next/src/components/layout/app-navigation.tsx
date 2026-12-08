@@ -148,12 +148,16 @@ export function useAppNavigationItems(role: 'admin' | 'user'): SidebarNode[] {
   const { i18n, t } = useTranslation()
   const siteQuery = usePublicSiteSettings()
   const customLinks = siteQuery.data?.navigation.sidebar_links
+  const hiddenItems = siteQuery.data?.navigation.hidden_sidebar_items
 
   return useMemo(() => {
-    const sectionNodes = [groupNode('workspace', t('nav.sections.workspace'), [
-      ...(role === 'admin' ? adminWorkspaceItems : userWorkspaceItems).map((key) => navNode(key, t)),
+    const workspaceNodes = [
+      ...(role === 'admin' ? adminWorkspaceItems : userWorkspaceItems)
+        .filter((key) => !hiddenItems?.includes(key))
+        .map((key) => navNode(key, t)),
       ...customNavigationTree(customLinks ?? [], i18n.resolvedLanguage?.startsWith('en') ?? false, role),
-    ])]
+    ]
+    const sectionNodes = workspaceNodes.length ? [groupNode('workspace', t('nav.sections.workspace'), workspaceNodes)] : []
 
     if (role === 'admin') {
       sectionNodes.push(groupNode('system', t('nav.sections.system'), [
@@ -173,5 +177,5 @@ export function useAppNavigationItems(role: 'admin' | 'user'): SidebarNode[] {
         icon: ({ building: 'solar:buildings-2-linear', package: 'solar:box-linear', clipboard: 'solar:clipboard-check-linear', shield: 'solar:shield-check-linear', settings: 'solar:settings-linear' })[route.navigation?.icon ?? 'building'],
       })),
     )))
-  }, [customLinks, extensionRoutes, i18n.resolvedLanguage, role, t])
+  }, [customLinks, extensionRoutes, hiddenItems, i18n.resolvedLanguage, role, t])
 }

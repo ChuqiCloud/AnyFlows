@@ -50,7 +50,11 @@ export const Navbar = ({ currentUser, onLogout, onOpenNavigation }: NavbarProps)
   const siteQuery = usePublicSiteSettings();
   const siteName = siteQuery.data?.site_name ?? brandConfig.name;
   const siteLogo = siteQuery.data?.brand.logo_url;
-  const topNodes = useNavigationNodes({ group: "top" });
+  const hiddenHeaderItems = siteQuery.data?.navigation.hidden_header_items;
+  const showConsole = !hiddenHeaderItems?.includes("console");
+  const topNodes = useNavigationNodes({ group: "top" }).filter(
+    (node) => !hiddenHeaderItems?.includes(node.key.replace(/^top:/, "")),
+  );
   const navLinks: NavLinkItem[] = topNodes
     .filter((node) => node.href && node.variant !== "icon")
     .map((node) => ({
@@ -112,7 +116,7 @@ export const Navbar = ({ currentUser, onLogout, onOpenNavigation }: NavbarProps)
                 {siteName}
               </span>
             </RouterLink>
-            <Button
+            {showConsole && <Button
               as={RouterLink}
               className="ml-1 hidden shrink-0 font-medium text-default-600 sm:flex"
               radius="full"
@@ -122,7 +126,7 @@ export const Navbar = ({ currentUser, onLogout, onOpenNavigation }: NavbarProps)
               variant="light"
             >
               {t("nav.console")}
-            </Button>
+            </Button>}
             <Button
               className="hidden shrink-0 sm:flex"
               radius="full"

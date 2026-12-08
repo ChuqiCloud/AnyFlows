@@ -764,6 +764,8 @@ jobs:
           cargo test --locked -p af-http --lib openapi::proxy_pools::tests
           cargo test --locked -p af-admin --lib email_
           cargo test --locked -p af-http --lib email_settings_tests
+          cargo test --locked -p af-db --lib site_settings_tests
+          cargo test --locked -p af-http --lib site_settings_tests
 
       - name: Run focused model pricing regressions
         if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'

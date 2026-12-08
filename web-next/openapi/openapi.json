@@ -58809,6 +58809,26 @@
               "$ref": "#/components/schemas/SiteSidebarLink"
             },
             "maxItems": 24
+          },
+          "hidden_header_items": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 48
+          },
+          "hidden_sidebar_items": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 48
           }
         },
         "additionalProperties": false
