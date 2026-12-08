@@ -9,6 +9,7 @@ type DetailsProps = {
   id: string
   item: ModelCatalogItem
   pricingScope: ModelCatalogPricingScope
+  children?: ReactNode
 }
 
 const COLLAPSE_DURATION_MS = 320
@@ -74,32 +75,16 @@ function AnimatedDetailsContent({
   )
 }
 
-/** 桌面表格详情行在关闭动画结束后再卸载，避免行高瞬间跳变。 */
-export function ModelCatalogDesktopDetailsRow({ expanded, id, item, pricingScope }: DetailsProps) {
-  const { present, visible } = useCollapsiblePresence(expanded)
-  if (!present) return null
-
-  return (
-    <tr className="bg-surface-2/20" aria-hidden={!visible}>
-      <td colSpan={5} className="p-0">
-        <AnimatedDetailsContent id={id} visible={visible}>
-          <div className="px-3 py-3">
-            <ModelCatalogExpandedDetails item={item} pricingScope={pricingScope} />
-          </div>
-        </AnimatedDetailsContent>
-      </td>
-    </tr>
-  )
-}
 
 /** 移动卡片沿用相同节奏，并把分隔线包含在裁剪区域内。 */
-export function ModelCatalogMobileDetails({ expanded, id, item, pricingScope }: DetailsProps) {
+export function ModelCatalogMobileDetails({ expanded, id, item, pricingScope, children }: DetailsProps) {
   const { present, visible } = useCollapsiblePresence(expanded)
   if (!present) return null
 
   return (
     <AnimatedDetailsContent id={id} visible={visible}>
       <div className="mt-3 border-t border-[var(--hairline)] pt-3">
+        {children}
         <ModelCatalogExpandedDetails item={item} pricingScope={pricingScope} />
       </div>
     </AnimatedDetailsContent>

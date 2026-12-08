@@ -88,7 +88,7 @@
   --shadow-overlay: 0 20px 60px rgb(0 0 0 / 0.2), 0 8px 20px rgb(0 0 0 / 0.08),
     0 0 0 1px var(--hairline);
   --shadow-glow-brand: 0 0 0 4px rgb(123 144 255 / 0.24);
-  --shadow-glow-info: 0 0 0 4px rgb(160 143 245 / 0.24);
+  --shadow-glow-info: 0 0 0 4px rgb(94 196 230 / 0.24);
   --hairline-strong: rgb(0 0 0 / 0.12);
 
   /* AI 工作区：短促反馈使用强 ease-out，空间移动使用对称曲线。 */
@@ -398,10 +398,12 @@
   --background: #0e1520;
   --foreground: #d6deee;
 
-  --surface-1: #161e2d;
-  --surface-2: #1e2637;
+  /* 表面三层各拉开一档亮度：原先 surface-1/surface-2 与背景的对比度都只有 1.1，
+     层次全靠 hairline 撑着，整屏偏平。 */
+  --surface-1: #1a2332;
+  --surface-2: #243044;
   --surface-sunken: #0a1018;
-  --surface-raised: #222b3c;
+  --surface-raised: #2a3650;
   --hairline: rgb(198 213 240 / 0.15);
   --hairline-strong: rgb(198 213 240 / 0.24);
   --shadow-sm: 0 2px 10px rgb(2 8 23 / 0.28), 0 1px 2px rgb(2 8 23 / 0.2);
@@ -437,7 +439,9 @@
   /* 语义色与品牌蓝分工，状态色仅用于真实业务状态。 */
   --brand: #7b90ff;
   --brand-foreground: #101728;
-  --info: #a08ff5;
+  /* info 取青蓝而非紫：原先 #a08ff5 与 primary #7b90ff 亮度接近（6.16 vs 5.78）、
+     色相差仅约 25°，两色同屏争主色。青蓝拉开色相，primary 独占品牌强调。 */
+  --info: #5ec4e6;
   --success: #3aad75;
   --warning: #cd9240;
   --destructive: #ef6f79;
@@ -450,7 +454,7 @@
   --chart-2: #45b6dc;
   --chart-3: #3aad75;
   --chart-4: #cd9240;
-  --chart-5: #a08ff5;
+  --chart-5: #5ec4e6;
 
   /* 侧边栏略深于工作区，展开项使用低饱和品牌蓝。 */
   --sidebar: rgb(11 17 28 / 0.9);
@@ -465,7 +469,7 @@
   --ribbon-tint: #6d84ff;
   --ribbon-accent: #4fc0ee;
   --ribbon-strength: 0.92;
-  --ribbon-warm: color-mix(in oklab, #a08ff5 58%, var(--ribbon-accent));
+  --ribbon-warm: color-mix(in oklab, #5ec4e6 58%, var(--ribbon-accent));
 }
 
 /* ══ 浅色：冷白蓝底、纸白表面与钴蓝主操作 ═════════════════ */
@@ -490,7 +494,7 @@
   --shadow-overlay: 0 22px 60px rgb(30 60 150 / 0.16), 0 8px 20px rgb(30 60 150 / 0.08),
     0 0 0 1px var(--hairline);
   --shadow-glow-brand: 0 0 0 4px rgb(59 92 240 / 0.18);
-  --shadow-glow-info: 0 0 0 4px rgb(91 94 224 / 0.18);
+  --shadow-glow-info: 0 0 0 4px rgb(14 106 138 / 0.18);
 
   --logo-field-lit: 0.38;
 
@@ -513,7 +517,8 @@
 
   --brand: #3b5cf0;
   --brand-foreground: #ffffff;
-  --info: #5b5ee0;
+  /* 浅底 info 压深到 surface-2 上仍过 AA（#0e6a8a：5.88 / 5.57 / 5.14）。 */
+  --info: #0e6a8a;
   --success: #0d7f40;
   --warning: #9c6200;
   --destructive: #cd333d;
@@ -526,7 +531,7 @@
   --chart-2: #2a9fd0;
   --chart-3: #0d7f40;
   --chart-4: #9c6200;
-  --chart-5: #6b62e0;
+  --chart-5: #0e6a8a;
 
   /* 浅色侧边栏保持冷白蓝，与主工作区形成轻微层次。 */
   --sidebar: rgb(242 245 250 / 0.9);
@@ -541,7 +546,7 @@
   --ribbon-tint: #3b5cf0;
   --ribbon-accent: #45b0e8;
   --ribbon-strength: 1.16;
-  --ribbon-warm: color-mix(in oklab, #6b62e0 62%, var(--ribbon-accent));
+  --ribbon-warm: color-mix(in oklab, #0e6a8a 62%, var(--ribbon-accent));
 }
 
 @layer base {
