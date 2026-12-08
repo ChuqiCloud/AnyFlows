@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ModelCatalogItem, ModelCatalogPricingScope } from '@/lib/api/generated/types.gen'
-import { ModelCatalogDesktopEntry, ModelCatalogMobileEntry } from './model-catalog-entry'
+import { ModelCatalogEntry } from './model-catalog-entry'
 
 type ModelCatalogListProps = {
   models: ModelCatalogItem[]
@@ -17,7 +17,7 @@ type ModelCatalogListProps = {
 function LoadingRows() {
   return (
     <div className="grid gap-2" role="status" aria-live="polite">
-      {[0, 1, 2, 3, 4, 5].map((item) => <Skeleton key={item} className="h-16 rounded-xl" />)}
+      {[0, 1, 2, 3, 4, 5].map((item) => <Skeleton key={item} className="h-48 rounded-2xl" />)}
     </div>
   )
 }
@@ -71,7 +71,6 @@ export function ModelCatalogList({
   pricingScope,
   admin,
 }: ModelCatalogListProps) {
-  const { t } = useTranslation()
   const [expandedModels, setExpandedModels] = useState<Set<string>>(() => new Set())
   const toggle = (model: string) => {
     setExpandedModels((current) => {
@@ -85,43 +84,19 @@ export function ModelCatalogList({
   if (loading || !pricingScope) return <LoadingRows />
   if (models.length === 0) return <EmptyCatalog admin={admin} filtered={filtered} />
 
+  // 桌面与移动端共用同一套卡片网格：模型广场按橱窗而非数据表呈现，
+  // 断点只改变列数，不再切换成另一种外观。
   return (
-    <>
-      <div className="hidden overflow-hidden rounded-lg border border-[var(--hairline)] bg-surface-1 xl:block">
-        <table className="w-full table-fixed text-left text-xs">
-          <thead className="bg-surface-2/60 text-muted-foreground">
-            <tr>
-              <th className="w-[34%] px-3 py-2 font-medium">{t('models.columns.model')}</th>
-              <th className="w-[14%] px-3 py-2 font-medium">{t('models.columns.inputOrRequestPrice')}</th>
-              <th className="w-[14%] px-3 py-2 font-medium">{t('models.columns.output')}</th>
-              <th className="w-[14%] px-3 py-2 font-medium">{t('models.columns.cacheRead')}</th>
-              <th className="w-[24%] px-3 py-2 text-right font-medium">{t('models.columns.status')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--hairline)]">
-            {models.map((item) => (
-              <ModelCatalogDesktopEntry
-                key={item.model}
-                item={item}
-                pricingScope={pricingScope}
-                expanded={expandedModels.has(item.model)}
-                onToggle={() => toggle(item.model)}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="grid gap-2 xl:hidden">
-        {models.map((item) => (
-          <ModelCatalogMobileEntry
-            key={item.model}
-            item={item}
-            pricingScope={pricingScope}
-            expanded={expandedModels.has(item.model)}
-            onToggle={() => toggle(item.model)}
-          />
-        ))}
-      </div>
-    </>
+    <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+      {models.map((item) => (
+        <ModelCatalogEntry
+          key={item.model}
+          item={item}
+          pricingScope={pricingScope}
+          expanded={expandedModels.has(item.model)}
+          onToggle={() => toggle(item.model)}
+        />
+      ))}
+    </div>
   )
 }
