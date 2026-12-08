@@ -679,7 +679,9 @@ try {
   await ownedServicesTable.getByText(label('status.pending'), { exact: true }).waitFor()
   assert.equal(serviceSubmitRequests.length, 1)
   const reviewerListResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/merchant/plugin-reviewers' && response.request().method() === 'GET')
-  await ownedServicesTable.getByRole('button', { name: label('pluginReview.open'), exact: true }).click()
+  // 次要操作收进行操作菜单：先展开菜单，再点对应菜单项。
+  await ownedServicesTable.getByRole('button', { name: label('tableColumns.actions'), exact: true }).click()
+  await page.getByRole('menuitem', { name: label('pluginReview.open'), exact: true }).click()
   await reviewerListResponse
   const pluginReviewDialog = page.getByRole('dialog')
   const pluginPicker = pluginReviewDialog.getByRole('combobox', { name: label('pluginReview.plugin'), exact: true })
@@ -758,7 +760,8 @@ try {
   services[0] = { ...services[0], status: 'published', published: { ...services[0].draft, status: 'published' }, draft: null }
   await page.getByRole('button', { name: 'routes', exact: true }).click()
   await page.getByRole('button', { name: 'workspace', exact: true }).click()
-  await page.getByRole('button', { name: label('serviceLifecycle'), exact: true }).click()
+  await page.getByRole('region', { name: label('myServices'), exact: true }).getByRole('button', { name: label('tableColumns.actions'), exact: true }).click()
+  await page.getByRole('menuitem', { name: label('serviceLifecycle'), exact: true }).click()
   dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: label('defaultRatio'), exact: true }).fill('0.9')
   await dialog.getByRole('checkbox', { name: label('effectiveNow'), exact: true }).uncheck()
@@ -928,7 +931,10 @@ try {
   assert.deepEqual(poolDeleteRequests, [2, 2])
   await page.getByRole('button', { name: label('adminTabs.merchants'), exact: true }).click()
   const adminMerchantsTable = page.getByRole('region', { name: label('adminTabs.merchants'), exact: true })
-  await adminMerchantsTable.getByRole('row').filter({ hasText: profile.name }).getByRole('button', { name: label('delete'), exact: true }).click()
+  const deletableMerchantRow = adminMerchantsTable.getByRole('row').filter({ hasText: profile.name })
+  // 资金、商户条款与删除收进行操作菜单：先展开菜单触发器，再点删除项。
+  await deletableMerchantRow.getByRole('button', { name: label('tableColumns.actions'), exact: true }).click()
+  await page.getByRole('menuitem', { name: label('delete'), exact: true }).click()
   dialog = page.getByRole('dialog')
   await dialog.getByText(label('deletion.merchantHint'), { exact: true }).waitFor()
   await dialog.getByRole('button', { name: label('delete'), exact: true }).click()
