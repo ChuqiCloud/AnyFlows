@@ -262,23 +262,26 @@ export function LandingPage() {
                 >
                   {accountCtaLabel}
                 </Button>
-                <Button
-                  as={RouterLink}
-                  size="lg"
-                  to="/models"
-                  variant="flat"
-                  startContent={<Boxes className="size-4 text-muted-foreground" aria-hidden="true" />}
-                  className="border border-[var(--hairline)] bg-surface-1/80 hover:bg-surface-2 rounded-full px-5"
-                >
-                  {t('landing.nav.models')}
-                </Button>
+                {/* 主按钮在未登录的默认分支下同样指向 /models，此时不再重复展示模型入口。 */}
+                {accountPath === '/models' ? null : (
+                  <Button
+                    as={RouterLink}
+                    size="lg"
+                    to="/models"
+                    variant="bordered"
+                    startContent={<Boxes className="size-4 text-muted-foreground" aria-hidden="true" />}
+                    className="border-[var(--hairline)] rounded-full px-5"
+                  >
+                    {t('landing.nav.models')}
+                  </Button>
+                )}
                 <Button
                   as={RouterLink}
                   size="lg"
                   to="/api"
-                  variant="light"
+                  variant="bordered"
                   startContent={<Braces className="size-4 text-muted-foreground" aria-hidden="true" />}
-                  className="text-muted-foreground hover:text-foreground rounded-full"
+                  className="border-[var(--hairline)] rounded-full px-5"
                 >
                   API
                 </Button>
@@ -312,7 +315,7 @@ export function LandingPage() {
                   </div>
                 </div>
                 <div className="sm:px-4 sm:border-l border-[var(--hairline)]">
-                  <div className="font-mono text-[0.6875rem] font-semibold text-success tracking-wider">
+                  <div className="font-mono text-[0.6875rem] font-semibold text-primary tracking-wider">
                     02 / SMART ROUTE
                   </div>
                   <div className="mt-1 text-xs font-semibold text-foreground">多线路智能调度</div>
@@ -321,7 +324,7 @@ export function LandingPage() {
                   </div>
                 </div>
                 <div className="sm:pl-4 sm:border-l border-[var(--hairline)]">
-                  <div className="font-mono text-[0.6875rem] font-semibold text-info tracking-wider">
+                  <div className="font-mono text-[0.6875rem] font-semibold text-primary tracking-wider">
                     03 / AUDIT
                   </div>
                   <div className="mt-1 text-xs font-semibold text-foreground">价格与用量明细</div>

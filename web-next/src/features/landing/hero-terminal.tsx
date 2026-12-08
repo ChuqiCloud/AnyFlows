@@ -315,11 +315,11 @@ const { textStream } = streamText({
     <div className="relative group/term w-full">
       {/* Outer ambient glow */}
       <div
-        className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-tr from-primary/20 via-brand/15 to-success/15 blur-xl opacity-70 group-hover/term:opacity-100 transition-opacity duration-700"
+        className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-tr from-primary/20 via-brand/15 to-success/15 blur-xl opacity-35 group-hover/term:opacity-70 transition-opacity duration-700"
         aria-hidden="true"
       />
 
-      <div className="relative rounded-2xl border border-[var(--hairline)] bg-[var(--surface-1)] shadow-2xl backdrop-blur-xl overflow-hidden">
+      <div className="relative rounded-2xl border border-[var(--hairline)] bg-[var(--surface-1)] shadow-lg backdrop-blur-xl overflow-hidden">
         {/* Animated Border Beam */}
         <BorderBeam radius={16} borderWidth={1.5} beamSize={30} />
 
