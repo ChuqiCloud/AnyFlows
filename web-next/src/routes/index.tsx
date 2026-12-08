@@ -6,7 +6,6 @@ import type { RouteObject } from 'react-router-dom'
 // 路由表只保留控制台/引导页这类体积小、首次交互必需的模块做同步导入；
 // 公开页（首页、模型广场、API 文档、登录注册、广场分享）全部走 lazyRoute，
 // 否则首屏会把这些页面的依赖（图标集、Markdown、支付 SDK）一并下载。
-import { PublicPlaygroundSharePage } from '@/features/playground/public-playground-share-page'
 import { applyRouteGuards, lazyComponent, lazyRoute } from '@/shared/router'
 import { forgeRoutes } from '@/feature/routes'
 import { ConsoleLayout, useConsoleSession } from '@/routes/console-layout'
@@ -44,6 +43,7 @@ const lazyAuthenticationSettingsPage = lazyComponent(() => import('@/features/au
 const lazySubscriptionManagementPage = lazyRoute(() => import('@/features/subscriptions/subscription-management-page'), 'SubscriptionManagementPage')
 const SiteSettingsPage = lazyRoute(() => import('@/features/site-settings/site-settings-page'), 'SiteSettingsPage')
 const SiteNavigationPage = lazyRoute(() => import('@/features/site-settings/site-settings-page'), 'SiteNavigationPage')
+const PublicPlaygroundSharePage = lazyComponent(() => import('@/features/playground/public-playground-share-page'), 'PublicPlaygroundSharePage')
 
 function SetupRoute() {
   const navigate = useNavigate()
@@ -70,7 +70,7 @@ function RegistrationRoute() {
 function PlaygroundShareRoute() {
   const { token } = useParams()
 
-  return <PublicPlaygroundSharePage key={token ?? 'invalid'} token={token} />
+  return createElement(PublicPlaygroundSharePage, { key: token ?? 'invalid', token })
 }
 
 function ProfileRoute() {
