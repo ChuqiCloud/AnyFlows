@@ -56,6 +56,8 @@ async fn navigation_updates_preserve_brand_and_survive_template_changes()
             style: "accent".to_owned(),
             audience: "all".to_owned(),
         }],
+        hidden_header_items: Some(vec!["merchantPool".to_owned()]),
+        hidden_sidebar_items: Some(vec!["merchantPool".to_owned(), "wallet".to_owned()]),
     };
     let saved = repository
         .update_navigation(navigation.clone(), original.version())
@@ -87,6 +89,57 @@ async fn navigation_updates_preserve_brand_and_survive_template_changes()
     assert_eq!(switched.navigation(), &navigation);
     assert_eq!(switched.site_name(), "AnyFlows Cloud");
 
+    let mut legacy_update = navigation.clone();
+    legacy_update.header_links.clear();
+    legacy_update.hidden_header_items = None;
+    legacy_update.hidden_sidebar_items = None;
+    let preserved = repository
+        .update_navigation(legacy_update, switched.version())
+        .await?;
+    assert!(preserved.navigation().header_links.is_empty());
+    assert_eq!(
+        preserved.navigation().hidden_header_items,
+        navigation.hidden_header_items
+    );
+    assert_eq!(
+        preserved.navigation().hidden_sidebar_items,
+        navigation.hidden_sidebar_items
+    );
+
+    let mut show_header = preserved.navigation().clone();
+    show_header.hidden_header_items = Some(Vec::new());
+    show_header.hidden_sidebar_items = None;
+    let restored = repository
+        .update_navigation(show_header, preserved.version())
+        .await?;
+    assert_eq!(restored.navigation().hidden_header_items, Some(Vec::new()));
+    assert_eq!(
+        restored.navigation().hidden_sidebar_items,
+        navigation.hidden_sidebar_items
+    );
+
+    for keys in [
+        vec![String::new()],
+        vec!["top:merchantPool".to_owned()],
+        vec!["wallet".to_owned(), "wallet".to_owned()],
+        vec!["a".repeat(65)],
+        (0..49).map(|key| key.to_string()).collect(),
+    ] {
+        let mut invalid = navigation.clone();
+        invalid.hidden_header_items = Some(keys.clone());
+        assert_eq!(
+            invalid.validate(),
+            Err(SiteSettingsRepositoryError::InvalidSettings)
+        );
+
+        let mut invalid = navigation.clone();
+        invalid.hidden_sidebar_items = Some(keys);
+        assert_eq!(
+            invalid.validate(),
+            Err(SiteSettingsRepositoryError::InvalidSettings)
+        );
+    }
+
     for invalid_url in [
         "javascript:alert(1)",
         "http://example.com",
@@ -98,7 +151,7 @@ async fn navigation_updates_preserve_brand_and_survive_template_changes()
         invalid.header_links[0].url = invalid_url.to_owned();
         assert_eq!(
             repository
-                .update_navigation(invalid, switched.version())
+                .update_navigation(invalid, restored.version())
                 .await,
             Err(SiteSettingsRepositoryError::InvalidSettings)
         );
@@ -108,7 +161,7 @@ async fn navigation_updates_preserve_brand_and_survive_template_changes()
         invalid.sidebar_links[0].icon = invalid_icon.to_owned();
         assert_eq!(
             repository
-                .update_navigation(invalid, switched.version())
+                .update_navigation(invalid, restored.version())
                 .await,
             Err(SiteSettingsRepositoryError::InvalidSettings)
         );

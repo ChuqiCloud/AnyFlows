@@ -24,6 +24,8 @@ const MAX_BALANCE_UNIT_SYMBOL_BYTES: usize = 24;
 const MAX_BALANCE_FRACTION_DIGITS: u8 = 4;
 const MAX_NAVIGATION_JSON_BYTES: usize = 65_536;
 const MAX_SIDEBAR_LINKS: usize = 48;
+const MAX_HIDDEN_NAVIGATION_ITEMS: usize = 48;
+const MAX_NAVIGATION_KEY_BYTES: usize = 64;
 const SIDEBAR_ICONS: &[&str] = &[
     "link",
     "globe",
@@ -79,13 +81,17 @@ const SIDEBAR_ICONS: &[&str] = &[
     "panels",
 ];
 
-/// 公开站点顶栏与页脚自定义链接。核心导航入口由前端保持，不受此配置覆盖。
+/// 公开导航、自定义入口和内置菜单的显示设置。
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SiteNavigationRecord {
     pub header_links: Vec<SiteNavigationLinkRecord>,
     pub footer_groups: Vec<SiteNavigationGroupRecord>,
     pub sidebar_links: Vec<SiteSidebarLinkRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_header_items: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_sidebar_items: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -139,6 +145,8 @@ impl SiteNavigationRecord {
         if self.header_links.len() > 8
             || self.footer_groups.len() > 4
             || self.sidebar_links.len() > MAX_SIDEBAR_LINKS
+            || !valid_hidden_navigation_items(self.hidden_header_items.as_deref())
+            || !valid_hidden_navigation_items(self.hidden_sidebar_items.as_deref())
             || self.sidebar_links.iter().enumerate().any(|(index, link)| {
                 !(1..=3).contains(&link.level)
                     || (index == 0 && link.level != 1)
@@ -185,6 +193,19 @@ impl SiteNavigationRecord {
         }
         Ok(())
     }
+}
+
+fn valid_hidden_navigation_items(keys: Option<&[String]>) -> bool {
+    let Some(keys) = keys else {
+        return true;
+    };
+    keys.len() <= MAX_HIDDEN_NAVIGATION_ITEMS
+        && keys.iter().enumerate().all(|(index, key)| {
+            !key.is_empty()
+                && key.len() <= MAX_NAVIGATION_KEY_BYTES
+                && key.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                && !keys[..index].contains(key)
+        })
 }
 
 fn valid_navigation_link(link: &SiteNavigationLinkRecord) -> bool {
@@ -686,15 +707,13 @@ impl SiteSettingsRepository {
 
     async fn update_navigation_inner(
         &self,
-        navigation: SiteNavigationRecord,
+        mut navigation: SiteNavigationRecord,
         expected_version: i64,
     ) -> Result<SiteSettingsRecord, SiteSettingsRepositoryError> {
         navigation.validate()?;
         if expected_version < 1 {
             return Err(SiteSettingsRepositoryError::InvalidSettings);
         }
-        let encoded = serde_json::to_string(&navigation)
-            .map_err(|_| SiteSettingsRepositoryError::InvalidSettings)?;
         let transaction = self
             .pool
             .connection()
@@ -706,6 +725,19 @@ impl SiteSettingsRepository {
         if existing.version != expected_version {
             return Err(SiteSettingsRepositoryError::Conflict);
         }
+        if navigation.hidden_header_items.is_none() || navigation.hidden_sidebar_items.is_none() {
+            // 旧客户端省略显示设置时保留原值；显式传空数组可恢复全部入口。
+            let previous = decode_navigation(&existing.navigation_json)?;
+            navigation.hidden_header_items = navigation
+                .hidden_header_items
+                .or(previous.hidden_header_items);
+            navigation.hidden_sidebar_items = navigation
+                .hidden_sidebar_items
+                .or(previous.hidden_sidebar_items);
+            navigation.validate()?;
+        }
+        let encoded = serde_json::to_string(&navigation)
+            .map_err(|_| SiteSettingsRepositoryError::InvalidSettings)?;
         let version = existing
             .version
             .checked_add(1)
@@ -762,15 +794,20 @@ async fn lock_settings(
         .ok_or_else(|| internal_error(SiteSettingsRepositoryError::Invariant))
 }
 
+fn decode_navigation(json: &str) -> Result<SiteNavigationRecord, SiteSettingsRepositoryError> {
+    if json.len() > MAX_NAVIGATION_JSON_BYTES {
+        return Err(internal_error(SiteSettingsRepositoryError::Invariant));
+    }
+    let navigation: SiteNavigationRecord = serde_json::from_str(json)
+        .map_err(|_| internal_error(SiteSettingsRepositoryError::Invariant))?;
+    navigation.validate().map_err(invariant_error)?;
+    Ok(navigation)
+}
+
 fn record_from_model(
     model: site_settings::Model,
 ) -> Result<SiteSettingsRecord, SiteSettingsRepositoryError> {
-    if model.navigation_json.len() > MAX_NAVIGATION_JSON_BYTES {
-        return Err(internal_error(SiteSettingsRepositoryError::Invariant));
-    }
-    let navigation: SiteNavigationRecord = serde_json::from_str(&model.navigation_json)
-        .map_err(|_| internal_error(SiteSettingsRepositoryError::Invariant))?;
-    navigation.validate().map_err(invariant_error)?;
+    let navigation = decode_navigation(&model.navigation_json)?;
     let balance_display = BalanceDisplayPolicyRecord::new(
         BalanceDisplayModeRecord::try_from(model.balance_display_mode).map_err(invariant_error)?,
         model.balance_unit_name.clone(),

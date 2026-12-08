@@ -222,6 +222,12 @@ pub(crate) struct SiteNavigationDto {
     footer_groups: Vec<SiteNavigationGroupDto>,
     #[schema(max_items = 24)]
     sidebar_links: Vec<SiteSidebarLinkDto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(max_items = 48)]
+    hidden_header_items: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(max_items = 48)]
+    hidden_sidebar_items: Option<Vec<String>>,
 }
 
 impl From<&SiteNavigationRecord> for SiteNavigationDto {
@@ -256,6 +262,8 @@ impl From<&SiteNavigationRecord> for SiteNavigationDto {
                     audience: item.audience.clone(),
                 })
                 .collect(),
+            hidden_header_items: navigation.hidden_header_items.clone(),
+            hidden_sidebar_items: navigation.hidden_sidebar_items.clone(),
         }
     }
 }
@@ -292,6 +300,8 @@ impl From<SiteNavigationDto> for SiteNavigationRecord {
                     audience: item.audience,
                 })
                 .collect(),
+            hidden_header_items: navigation.hidden_header_items,
+            hidden_sidebar_items: navigation.hidden_sidebar_items,
         }
     }
 }
