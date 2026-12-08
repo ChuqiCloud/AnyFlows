@@ -1,3 +1,27 @@
+## 0.3.0-rc.1 - 2026-12-09
+
+本版本是 AnyFlows 0.3.0 的首个发布候选，包含站点导航开关、调用日志计费明细和前端交互调整。
+
+### 新增
+
+- 管理员可在「自定义导航」逐项开启或隐藏公开与控制台顶栏、登录后工作台侧栏的内置入口。共享池的顶栏与侧栏入口分别控制。已有站点默认显示全部入口，页面直链和 API 仍沿用原有访问权限。([#161](https://github.com/ChuqiCloud/AnyFlows/pull/161))
+
+### 改进
+
+- 调用日志按站点计价单位展示实际费用，保留有效小数位。平台请求展示实际应用的分组、模型与峰时倍率，商户请求展示实际成交倍率。([#156](https://github.com/ChuqiCloud/AnyFlows/pull/156))
+- 模型广场改为响应式卡片，保留价格和主要状态，协议及运行状态可展开查看。公开页顶栏标记当前页面，首页减少重复入口。([#159](https://github.com/ChuqiCloud/AnyFlows/pull/159)、[#162](https://github.com/ChuqiCloud/AnyFlows/pull/162))
+- 商户服务、共享池、商户申请及服务审核的次要操作收进表格行菜单。审核原因仅在拒绝或暂停时显示。([#160](https://github.com/ChuqiCloud/AnyFlows/pull/160))
+
+### 安全更新
+
+- 更新前端的 React Router、cross-spawn 与 minimatch，并升级 Rust 的 serde_json 与 pin-project-lite。([#158](https://github.com/ChuqiCloud/AnyFlows/pull/158)、[#161](https://github.com/ChuqiCloud/AnyFlows/pull/161))
+
+### 升级与兼容
+
+- 首次启动会执行调用日志倍率字段迁移。升级前备份数据库、配置和计费 WAL。已有日志保留原费用，没有倍率快照的历史请求只显示已记录的数据。([#156](https://github.com/ChuqiCloud/AnyFlows/pull/156))
+
+完整变更：[v0.3.0-beta.13...v0.3.0-rc.1](https://github.com/ChuqiCloud/AnyFlows/compare/v0.3.0-beta.13...v0.3.0-rc.1)。
+
 ## 0.3.0-beta.13 - 2026-11-28
 
 本版本基于 `v0.3.0-beta.12`，完善渠道健康恢复、商户服务计费和共享池市场体验。
