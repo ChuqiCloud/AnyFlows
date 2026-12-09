@@ -1,0 +1,6 @@
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
+!reference/
+reference/generated/
+public/openapi.json

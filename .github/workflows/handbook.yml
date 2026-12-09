@@ -1,0 +1,140 @@
+name: 中文文档站
+on:
+  pull_request:
+    branches: [main, develop]
+    paths: ['handbook/**', 'web-next/openapi/openapi.json', '.github/workflows/handbook.yml']
+  push:
+    branches: [main, develop]
+    paths: ['handbook/**', 'web-next/openapi/openapi.json', '.github/workflows/handbook.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: handbook-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 构建文档与浏览器检查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      publish: ${{ steps.site.outputs.publish }}
+    steps:
+      - name: 检出源文件
+        env:
+          SOURCE_URL: ${{ github.server_url != 'https://github.com' && vars.SOURCE_BASE_URL || github.server_url }}/${{ github.repository }}.git
+          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$SOURCE_TOKEN" | base64 -w0)"
+          git init -q .
+          git remote add origin "$SOURCE_URL"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --quiet --no-tags --depth=1 origin "$SOURCE_SHA"
+          git checkout -q --detach FETCH_HEAD
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: 确定站点路径
+        id: site
+        env:
+          CAN_PUBLISH: ${{ github.server_url == 'https://github.com' && github.repository == 'ChuqiCloud/AnyFlows' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=/AnyFlows/
+          publish=false
+          if [[ "$CAN_PUBLISH" == true ]]; then
+            status=$(curl -sS -o "$RUNNER_TEMP/pages.json" -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/pages")
+            case "$status" in
+              200)
+                if jq -e '.build_type == "workflow"' "$RUNNER_TEMP/pages.json" >/dev/null; then
+                  base=$(python3 -c 'import json,sys,urllib.parse; print(urllib.parse.urlsplit(json.load(open(sys.argv[1]))["html_url"]).path.rstrip("/") + "/")' "$RUNNER_TEMP/pages.json")
+                  publish=true
+                fi ;;
+              404) ;;
+              *) printf '读取 Pages 配置失败：HTTP %s\n' "$status"; exit 1 ;;
+            esac
+            if [[ "$publish" == false ]]; then
+              echo '请在 Settings → Pages 选择 GitHub Actions，再手动运行本工作流发布。' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "DOCS_BASE=$base" >> "$GITHUB_ENV"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+      - name: 安装锁定依赖并构建
+        working-directory: handbook
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: 在桌面和手机尺寸检查文档
+        env:
+          PLAYWRIGHT_PACKAGE_ROOT: ${{ runner.temp }}/handbook-browser
+        run: |
+          set -euo pipefail
+          npm install --prefix "$PLAYWRIGHT_PACKAGE_ROOT" --no-save --ignore-scripts playwright@1.56.1
+          browser="$PLAYWRIGHT_PACKAGE_ROOT/node_modules/.bin/playwright"
+          if [[ "${{ github.server_url }}" == 'https://github.com' ]]; then
+            "$browser" install chromium
+          else
+            "$browser" install --with-deps chromium
+          fi
+          preview=$(mktemp -d)
+          root="$preview/site"
+          mkdir -p "$root"
+          if [[ "$DOCS_BASE" == / ]]; then
+            root="$PWD/handbook/.vitepress/dist"
+          else
+            ln -s "$PWD/handbook/.vitepress/dist" "$root/$(basename "$DOCS_BASE")"
+          fi
+          python3 -m http.server 8712 --bind 127.0.0.1 --directory "$root" >"$preview/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "http://127.0.0.1:8712$DOCS_BASE" >/dev/null
+          node handbook/scripts/browser-check.mjs
+
+      - name: 准备预览附件
+        if: github.server_url != 'https://github.com'
+        run: |
+          uploader='.ci-actions/gitea-upload-artifact'
+          git init -q "$uploader"
+          git -C "$uploader" fetch -q --depth=1 https://gitea.com/actions/gitea-upload-artifact.git 62ac910c5d3dfa85c7cb2df15afe2e342b2407c2
+          git -C "$uploader" checkout -q --detach FETCH_HEAD
+
+      - name: 保存预览截图
+        if: github.server_url != 'https://github.com'
+        uses: ./.ci-actions/gitea-upload-artifact
+        with:
+          name: handbook-preview
+          path: handbook-preview/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.site.outputs.publish == 'true'
+        with:
+          path: handbook/.vitepress/dist
+
+  deploy:
+    name: 发布到 GitHub Pages
+    needs: build
+    if: github.server_url == 'https://github.com' && github.repository == 'ChuqiCloud/AnyFlows' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

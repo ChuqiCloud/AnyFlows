@@ -1,6 +1,6 @@
 # AnyFlows 文档
 
-首次部署阅读 [二进制部署](deployment-and-configuration.md)。
+初次使用请阅读[中文手册](https://docs.anyflows.cn)。首次部署也可直接查看[二进制安装步骤](deployment-and-configuration.md)。维护文档站请参阅[发布与域名设置](handbook-publishing.md)。
 
 | 文档 | 内容 |
 | --- | --- |

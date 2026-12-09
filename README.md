@@ -1,6 +1,6 @@
 # AnyFlows
 
-[English](README.en.md) · [使用文档](docs/README.md) · [版本下载](https://github.com/ChuqiCloud/AnyFlows/releases)
+[English](README.en.md) · [中文手册](https://docs.anyflows.cn) · [技术文档](docs/README.md) · [版本下载](https://github.com/ChuqiCloud/AnyFlows/releases)
 
 AnyFlows 是一个可自行部署的 AI API 网关。将不同厂商的模型接入同一服务，为应用统一提供 API Key、模型路由、额度管理和调用记录。
 
