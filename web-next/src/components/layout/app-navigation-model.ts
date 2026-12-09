@@ -50,6 +50,7 @@ export type NavigationSectionKey = 'workspace' | 'system'
 /** 工作台：模型、试验场、视频任务与账户自服务，两类角色都能看到。 */
 export const userWorkspaceItems = [
   'overview',
+  'models',
   'playground',
   'videoTasks',
   'imagePlaza',
@@ -67,6 +68,7 @@ export const userWorkspaceItems = [
 /** 管理员工作台包含全局概览。 */
 export const adminWorkspaceItems = [
   'overview',
+  'models',
   'playground',
   'videoTasks',
   'imagePlaza',
