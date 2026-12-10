@@ -6,6 +6,7 @@ use af_domain::{
     MerchantApplication, MerchantCatalogProviderSummary, MerchantCatalogService, MerchantListQuery,
     MerchantOwnedService, MerchantPage, MerchantPool, MerchantPoolError, MerchantPoolSettings,
     MerchantPoolTerms, MerchantPoolWrite, MerchantProfile, MerchantReview, MerchantServiceWrite,
+    PublicMerchantPool, PublicMerchantService,
 };
 use std::{future::Future, net::IpAddr, pin::Pin};
 
@@ -13,6 +14,24 @@ pub type MerchantFuture<'a, T> =
     Pin<Box<dyn Future<Output = Result<T, MerchantPoolError>> + Send + 'a>>;
 
 pub trait MerchantPoolService: Send + Sync {
+    fn public_pools(
+        &self,
+        query: MerchantListQuery,
+    ) -> MerchantFuture<'_, MerchantPage<PublicMerchantPool>>;
+    fn public_catalog(
+        &self,
+        pool: i64,
+        query: MerchantListQuery,
+    ) -> MerchantFuture<'_, MerchantPage<PublicMerchantService>>;
+    fn public_catalog_providers(
+        &self,
+        pool: i64,
+    ) -> MerchantFuture<'_, MerchantCatalogProviderSummary>;
+    fn public_catalog_service(
+        &self,
+        pool: i64,
+        id: i64,
+    ) -> MerchantFuture<'_, PublicMerchantService>;
     fn pools(
         &self,
         principal: SessionPrincipal,
@@ -243,6 +262,32 @@ impl DatabaseMerchantPoolService {
 }
 
 impl MerchantPoolService for DatabaseMerchantPoolService {
+    fn public_pools(
+        &self,
+        query: MerchantListQuery,
+    ) -> MerchantFuture<'_, MerchantPage<PublicMerchantPool>> {
+        Box::pin(self.repository.list_public_pools(query))
+    }
+    fn public_catalog(
+        &self,
+        pool: i64,
+        query: MerchantListQuery,
+    ) -> MerchantFuture<'_, MerchantPage<PublicMerchantService>> {
+        Box::pin(self.repository.public_catalog(pool, query))
+    }
+    fn public_catalog_providers(
+        &self,
+        pool: i64,
+    ) -> MerchantFuture<'_, MerchantCatalogProviderSummary> {
+        Box::pin(self.repository.public_catalog_providers(pool))
+    }
+    fn public_catalog_service(
+        &self,
+        pool: i64,
+        id: i64,
+    ) -> MerchantFuture<'_, PublicMerchantService> {
+        Box::pin(self.repository.public_catalog_service(pool, id))
+    }
     fn pools(
         &self,
         p: SessionPrincipal,

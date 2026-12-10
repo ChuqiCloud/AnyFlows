@@ -1,7 +1,113 @@
 use super::*;
-use af_domain::{MerchantModelPricing, MerchantModelPricingMode};
+use crate::entity::group_key_policies;
+use af_domain::{
+    MerchantModelPricing, MerchantModelPricingMode, PublicMerchantPool, PublicMerchantService,
+};
+use sea_orm::{Select, sea_query::Query};
+
+fn public_pools() -> Select<pools::Entity> {
+    let allowed_groups = Query::select()
+        .column(group_key_policies::Column::GroupId)
+        .from(group_key_policies::Entity)
+        .and_where(
+            group_key_policies::Column::SelectionMode
+                .eq(crate::GroupKeySelectionMode::AllUsers.as_str()),
+        )
+        .to_owned();
+    let active_groups = Query::select()
+        .column(groups::Column::Id)
+        .from(groups::Entity)
+        .and_where(groups::Column::DeletedAt.is_null())
+        .and_where(Expr::col(groups::Column::Id).in_subquery(allowed_groups))
+        .to_owned();
+    pools::Entity::find()
+        .filter(pools::Column::Enabled.eq(true))
+        .filter(pools::Column::DeletedAt.is_null())
+        .filter(Expr::col(pools::Column::GroupId).in_subquery(active_groups))
+}
 
 impl MerchantPoolRepository {
+    pub async fn list_public_pools(
+        &self,
+        query: MerchantListQuery,
+    ) -> Result<MerchantPage<PublicMerchantPool>, MerchantPoolError> {
+        self.bounded(async {
+            let rows = public_pools()
+                .order_by_asc(pools::Column::Id)
+                .limit(1001)
+                .all(self.pool.connection())
+                .await
+                .map_err(internal)?;
+            if rows.len() > 1000 {
+                return Err(MerchantPoolError::LimitReached);
+            }
+            page_items(
+                rows.into_iter()
+                    .map(|pool| PublicMerchantPool {
+                        id: pool.id,
+                        name: pool.name,
+                        description: pool.description,
+                    })
+                    .collect(),
+                &query,
+            )
+        })
+        .await
+    }
+
+    async fn public_catalog_items(
+        &self,
+        pool_id: i64,
+        query: &MerchantListQuery,
+        service_id: Option<i64>,
+    ) -> Result<Vec<MerchantCatalogService>, MerchantPoolError> {
+        self.bounded(async {
+            let pool = public_pools()
+                .filter(pools::Column::Id.eq(pool_id))
+                .one(self.pool.connection())
+                .await
+                .map_err(internal)?
+                .ok_or(MerchantPoolError::NotFound)?;
+            self.catalog_items(pool, query, service_id, true).await
+        })
+        .await
+    }
+
+    pub async fn public_catalog(
+        &self,
+        pool_id: i64,
+        query: MerchantListQuery,
+    ) -> Result<MerchantPage<PublicMerchantService>, MerchantPoolError> {
+        if matches!(query.sort.as_deref(), Some("success_rate" | "latency")) {
+            return Err(MerchantPoolError::InvalidInput);
+        }
+        let items = self.public_catalog_items(pool_id, &query, None).await?;
+        page_items(items.into_iter().map(Into::into).collect(), &query)
+    }
+
+    pub async fn public_catalog_providers(
+        &self,
+        pool_id: i64,
+    ) -> Result<MerchantCatalogProviderSummary, MerchantPoolError> {
+        let items = self
+            .public_catalog_items(pool_id, &MerchantListQuery::default(), None)
+            .await?;
+        Ok(summarize_providers(items))
+    }
+
+    pub async fn public_catalog_service(
+        &self,
+        pool_id: i64,
+        service_id: i64,
+    ) -> Result<PublicMerchantService, MerchantPoolError> {
+        self.public_catalog_items(pool_id, &MerchantListQuery::default(), Some(service_id))
+            .await?
+            .into_iter()
+            .next()
+            .map(Into::into)
+            .ok_or(MerchantPoolError::NotFound)
+    }
+
     pub async fn quote(
         &self,
         owner: UserId,
@@ -232,7 +338,8 @@ impl MerchantPoolRepository {
             return Err(MerchantPoolError::NotFound);
         }
         self.bounded(async {
-            let items = self.catalog_items(pool_id, &query).await?;
+            let pool = find_pool(self.pool.connection(), pool_id).await?;
+            let items = self.catalog_items(pool, &query, None, false).await?;
             page_items(items, &query)
         })
         .await
@@ -247,44 +354,40 @@ impl MerchantPoolRepository {
             return Err(MerchantPoolError::NotFound);
         }
         self.bounded(async {
+            let pool = find_pool(self.pool.connection(), pool_id).await?;
             let items = self
-                .catalog_items(pool_id, &MerchantListQuery::default())
+                .catalog_items(pool, &MerchantListQuery::default(), None, false)
                 .await?;
-            let mut providers = std::collections::BTreeMap::<
-                Option<String>,
-                std::collections::BTreeSet<String>,
-            >::new();
-            for model in items.into_iter().flat_map(|item| item.models) {
-                providers
-                    .entry(model.provider)
-                    .or_default()
-                    .insert(model.model);
-            }
-            Ok(MerchantCatalogProviderSummary {
-                providers: providers
-                    .into_iter()
-                    .map(|(name, models)| MerchantCatalogProvider {
-                        name,
-                        model_count: models.len() as u64,
-                    })
-                    .collect(),
-            })
+            Ok(summarize_providers(items))
         })
         .await
     }
 
     async fn catalog_items(
         &self,
-        pool_id: i64,
+        pool: pools::Model,
         query: &MerchantListQuery,
+        service_id: Option<i64>,
+        public_only: bool,
     ) -> Result<Vec<MerchantCatalogService>, MerchantPoolError> {
         pagination(query)?;
         let providers = provider_filter(query)?;
-        let rows = services::Entity::find()
+        let pool_id = pool.id;
+        let mut selection = services::Entity::find()
             .filter(services::Column::PoolId.eq(pool_id))
             .filter(services::Column::DeletedAt.is_null())
             .filter(services::Column::Listed.eq(true))
-            .filter(services::Column::PublishedRevisionId.is_not_null())
+            .filter(services::Column::PublishedRevisionId.is_not_null());
+        if let Some(id) = service_id {
+            selection = selection.filter(services::Column::Id.eq(id));
+        }
+        if public_only {
+            selection = selection
+                .filter(services::Column::Status.eq("published"))
+                .filter(services::Column::PlatformSuspended.eq(false))
+                .filter(services::Column::MerchantPaused.eq(false));
+        }
+        let rows = selection
             .order_by_asc(services::Column::Id)
             .limit(10_001)
             .all(self.pool.connection())
@@ -293,17 +396,27 @@ impl MerchantPoolRepository {
         if rows.len() > 10_000 {
             return Err(MerchantPoolError::LimitReached);
         }
-        let pool = find_pool(self.pool.connection(), pool_id).await?;
         let mut items = Vec::new();
         for row in rows {
-            self.apply_due_service_prices(row.id, DatabaseTimestamp::now_utc())
-                .await?;
+            // The price scheduler activates scheduled prices for public reads.
+            if !public_only {
+                self.apply_due_service_prices(row.id, DatabaseTimestamp::now_utc())
+                    .await?;
+            }
             let merchant = profiles::Entity::find_by_id(row.merchant_id)
                 .filter(profiles::Column::DeletedAt.is_null())
                 .one(self.pool.connection())
                 .await
-                .map_err(internal)?
-                .ok_or(MerchantPoolError::Unavailable)?;
+                .map_err(internal)?;
+            let Some(merchant) = merchant else {
+                if public_only {
+                    continue;
+                }
+                return Err(MerchantPoolError::Unavailable);
+            };
+            if public_only && merchant.status != "approved" {
+                continue;
+            }
             if let Some(search) = &query.search {
                 let needle = search.to_lowercase();
                 if !row.name.to_lowercase().contains(&needle)
@@ -396,10 +509,11 @@ impl MerchantPoolRepository {
                 } else {
                     "published".to_owned()
                 };
-            if query
-                .status
-                .as_ref()
-                .is_some_and(|filter| filter != &status)
+            if (public_only && status != "published")
+                || query
+                    .status
+                    .as_ref()
+                    .is_some_and(|filter| filter != &status)
             {
                 continue;
             }
@@ -552,39 +666,35 @@ impl MerchantPoolRepository {
         if !self.check_pool_access(owner, pool_id).await? {
             return Err(MerchantPoolError::NotFound);
         }
-        let row = find_service(self.pool.connection(), service_id).await?;
-        if row.pool_id != pool_id || row.published_revision_id.is_none() {
-            return Err(MerchantPoolError::NotFound);
-        }
-        // Search is not used; filter and paginate through the stable catalog projection.
-        let query = MerchantListQuery {
-            page_size: Some(100),
-            ..Default::default()
-        };
-        let mut page = 1;
-        loop {
-            let response = self
-                .catalog(
-                    owner,
-                    pool_id,
-                    MerchantListQuery {
-                        page: Some(page),
-                        ..query.clone()
-                    },
-                )
-                .await?;
-            if let Some(item) = response
-                .items
+        self.bounded(async {
+            let pool = find_pool(self.pool.connection(), pool_id).await?;
+            self.catalog_items(pool, &MerchantListQuery::default(), Some(service_id), false)
+                .await?
                 .into_iter()
-                .find(|item| item.id == service_id)
-            {
-                return Ok(item);
-            }
-            if u64::from(page) * 100 >= response.total {
-                return Err(MerchantPoolError::NotFound);
-            }
-            page += 1;
-        }
+                .next()
+                .ok_or(MerchantPoolError::NotFound)
+        })
+        .await
+    }
+}
+
+fn summarize_providers(items: Vec<MerchantCatalogService>) -> MerchantCatalogProviderSummary {
+    let mut providers =
+        std::collections::BTreeMap::<Option<String>, std::collections::BTreeSet<String>>::new();
+    for model in items.into_iter().flat_map(|item| item.models) {
+        providers
+            .entry(model.provider)
+            .or_default()
+            .insert(model.model);
+    }
+    MerchantCatalogProviderSummary {
+        providers: providers
+            .into_iter()
+            .map(|(name, models)| MerchantCatalogProvider {
+                name,
+                model_count: models.len() as u64,
+            })
+            .collect(),
     }
 }
 

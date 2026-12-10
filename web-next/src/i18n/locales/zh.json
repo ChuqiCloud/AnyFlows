@@ -2598,6 +2598,7 @@
       "errorInvalidHint": "接口返回 422：请检查允许用户列表是否超过 1000 个、是否有重复或无效的用户 ID。",
       "errorRetryHint": "接口按当前设置拒绝或暂时不可用，请刷新分组后重试。",
       "revokeHint": "默认只影响之后创建的个人 Key；勾选后仅同步停用因本次策略变更失去授权的现有个人 Key。默认组用户的 Key 和组织 Key 不受影响。",
+      "publicMerchantPoolHint": "如果此分组绑定共享池，「全部用户可选」会让游客看到池内已审核、已上架且可用的服务。切换到其他方式会撤下公开目录中的共享池。",
       "disableExistingTitle": "同时停用失去授权的现有个人 Key",
       "disableExistingDescription": "保存时将在同一事务中停用因本次分组策略变更失去授权的活跃个人 Key。默认组用户的 Key 和组织 Key 不受影响。停用后会拒绝新请求；已通过准入的请求可能完成。",
       "disabledCount": "已停用 {{count}} 个现有个人 Key。",

@@ -2599,6 +2599,7 @@
       "errorInvalidHint": "The API returned 422: check that the allowed user list has at most 1000 unique, valid user IDs.",
       "errorRetryHint": "The API rejected the request or is temporarily unavailable. Reload the group and try again.",
       "revokeHint": "By default, this policy affects only newly created personal keys. Select the option above to disable existing personal keys that lose access because of this policy change. Default-group users' keys and organization keys are unaffected.",
+      "publicMerchantPoolHint": "If this group is linked to a shared pool, All users makes its approved, listed, available services visible to visitors. Switching modes removes the pool from the public catalog.",
       "disableExistingTitle": "Also disable existing personal keys that lose access",
       "disableExistingDescription": "Saving will disable active personal keys that lose access because of this group policy change in the same database transaction. Default-group users' keys and organization keys are unaffected. New requests will be rejected; requests already admitted may finish.",
       "disabledCount": "Disabled {{count}} existing personal key(s).",

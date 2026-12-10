@@ -81,6 +81,7 @@ function GroupKeyPolicyForm({ policy, portalContainer }: { policy: GroupKeyPolic
           </Select>
         </div>
         <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs leading-5 text-muted-foreground">{t('groups.keyPolicy.defaultAccess')}</p>
+        {mode === 'all_users' && <p className="text-xs leading-5 text-muted-foreground">{t('groups.keyPolicy.publicMerchantPoolHint')}</p>}
         {mode === 'selected_users' ? <GroupKeyPolicyUsers selectedIds={selectedUserIds} disabled={mutation.isPending} onChange={(ids) => { setSelectedUserIds(ids); mutation.reset() }} /> : null}
         {mode === 'selected_groups' ? <GroupKeyPolicyGroups selectedIds={selectedGroupIds} disabled={mutation.isPending} onChange={(ids) => { setSelectedGroupIds(ids); mutation.reset() }} /> : null}
         <label className="flex items-start gap-2 rounded-lg border border-danger/25 bg-danger/5 px-3 py-2 text-xs leading-5">

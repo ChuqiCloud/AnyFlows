@@ -1285,8 +1285,9 @@ jobs:
 
   cache-redis:
     name: Redis cache smoke test
-    needs: changes
-    if: ${{ needs.changes.outputs.redis == 'true' }}
+    # Both jobs compile af-db from scratch on the shared runner.
+    needs: [changes, rust-quality]
+    if: ${{ always() && !cancelled() && needs.changes.outputs.redis == 'true' }}
     runs-on: ubuntu-24.04
     # This job builds both af-cache and the af-server HTTP smoke binary from
     # scratch when the Gitea cache is unavailable.

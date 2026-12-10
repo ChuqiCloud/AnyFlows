@@ -410,33 +410,55 @@ pub(super) fn document() -> OpenApi {
             &[],
         ),
     );
+    let catalog_service_fields = [
+        ("id", integer()),
+        ("pool_id", integer()),
+        ("merchant_id", integer()),
+        ("merchant_name", string()),
+        ("name", string()),
+        ("description", string()),
+        ("status", string()),
+        (
+            "protocol",
+            enumeration(&[
+                "openai_chat",
+                "openai_responses",
+                "openai_images",
+                "openai_audio",
+                "openai_speech",
+                "xai_video",
+            ]),
+        ),
+        ("revision", integer()),
+        ("price_version", integer()),
+        ("maintenance", array(reference("MerchantMaintenance"))),
+        ("models", array(reference("MerchantModelOffer"))),
+        ("updated_at", integer()),
+    ];
     schemas.insert(
         "MerchantCatalogService".to_owned(),
+        object(&catalog_service_fields, &[]),
+    );
+    let public_service_fields = catalog_service_fields
+        .into_iter()
+        .filter(|(name, _)| {
+            !matches!(
+                *name,
+                "status" | "revision" | "price_version" | "maintenance"
+            )
+        })
+        .collect::<Vec<_>>();
+    schemas.insert(
+        "PublicMerchantService".to_owned(),
+        object(&public_service_fields, &[]),
+    );
+    schemas.insert(
+        "PublicMerchantPool".to_owned(),
         object(
             &[
                 ("id", integer()),
-                ("pool_id", integer()),
-                ("merchant_id", integer()),
-                ("merchant_name", string()),
                 ("name", string()),
                 ("description", string()),
-                ("status", string()),
-                (
-                    "protocol",
-                    enumeration(&[
-                        "openai_chat",
-                        "openai_responses",
-                        "openai_images",
-                        "openai_audio",
-                        "openai_speech",
-                        "xai_video",
-                    ]),
-                ),
-                ("revision", integer()),
-                ("price_version", integer()),
-                ("maintenance", array(reference("MerchantMaintenance"))),
-                ("models", array(reference("MerchantModelOffer"))),
-                ("updated_at", integer()),
             ],
             &[],
         ),
@@ -471,6 +493,8 @@ pub(super) fn document() -> OpenApi {
         ),
     );
     for (name, item) in [
+        ("PublicMerchantPoolPage", "PublicMerchantPool"),
+        ("PublicMerchantServicePage", "PublicMerchantService"),
         ("MerchantPoolPage", "MerchantPool"),
         ("MerchantCatalogServicePage", "MerchantCatalogService"),
         ("MerchantOwnedServicePage", "MerchantOwnedService"),
@@ -490,6 +514,38 @@ pub(super) fn document() -> OpenApi {
         );
     }
     let operations = [
+        (
+            "get",
+            "/api/public/merchant-pools",
+            "listPublicMerchantPools",
+            None,
+            "PublicMerchantPoolPage",
+            200,
+        ),
+        (
+            "get",
+            "/api/public/merchant-pools/{pool}/services",
+            "listPublicMerchantPoolServices",
+            None,
+            "PublicMerchantServicePage",
+            200,
+        ),
+        (
+            "get",
+            "/api/public/merchant-pools/{pool}/model-providers",
+            "listPublicMerchantPoolModelProviders",
+            None,
+            "MerchantCatalogProviderSummary",
+            200,
+        ),
+        (
+            "get",
+            "/api/public/merchant-pools/{pool}/services/{id}",
+            "getPublicMerchantPoolService",
+            None,
+            "PublicMerchantService",
+            200,
+        ),
         (
             "get",
             "/api/merchant-pools",
@@ -765,6 +821,7 @@ pub(super) fn document() -> OpenApi {
     ];
     let mut paths = serde_json::Map::<String, Value>::new();
     for (method, path, operation, request, response, status) in operations {
+        let public = path.starts_with("/api/public/");
         let response_schema = if operation == "getMerchantProfile" {
             nullable(reference(response))
         } else {
@@ -778,6 +835,9 @@ pub(super) fn document() -> OpenApi {
         };
         responses.insert(status.to_string(), success);
         for error in [400, 401, 403, 404, 409, 503] {
+            if public && matches!(error, 401 | 403) {
+                continue;
+            }
             responses.insert(error.to_string(),json!({"description":"Request rejected","content":{"application/json":{"schema":{"type":"object"}}}}));
         }
         let mut parameters = Vec::new();
@@ -792,6 +852,15 @@ pub(super) fn document() -> OpenApi {
         if response.ends_with("Page") {
             parameters.extend([json!({"name":"page","in":"query","required":false,"schema":{"type":"integer","minimum":1}}),
                 json!({"name":"page_size","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}})]);
+        }
+        if response == "PublicMerchantServicePage" {
+            for name in ["model", "protocol"] {
+                parameters.push(
+                    json!({"name":name,"in":"query","required":false,"schema":{"type":"string"}}),
+                );
+            }
+        }
+        if !public && response.ends_with("Page") {
             for name in [
                 "model",
                 "protocol",
@@ -814,7 +883,10 @@ pub(super) fn document() -> OpenApi {
             parameters.push(json!({"name":"window_seconds","in":"query","required":false,"schema":{"type":"integer","enum":[900,3600,86400,604800]}}));
             parameters.push(json!({"name":"streaming","in":"query","required":false,"schema":{"type":"boolean"}}));
         }
-        if operation == "listMerchantPoolServices" {
+        if matches!(
+            operation,
+            "listMerchantPoolServices" | "listPublicMerchantPoolServices"
+        ) {
             parameters.push(json!({
                 "name":"provider",
                 "in":"query",
@@ -824,7 +896,12 @@ pub(super) fn document() -> OpenApi {
                 "example":"[\"DeepSeek\",\"Anthropic\",null]"
             }));
         }
-        let mut operation = json!({"operationId":operation,"tags":["商户共享池"],"parameters":parameters,"security":[{"bearerAuth":[]}],"responses":responses});
+        let security = if public {
+            json!([{}])
+        } else {
+            json!([{"bearerAuth":[]}])
+        };
+        let mut operation = json!({"operationId":operation,"tags":["商户共享池"],"parameters":parameters,"security":security,"responses":responses});
         if let Some(request) = request {
             operation["requestBody"] = json!({"required":true,"content":{"application/json":{"schema":reference(request)}}});
         }

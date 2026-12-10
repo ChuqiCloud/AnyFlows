@@ -3135,6 +3135,34 @@ export type PublicBrandSettings = {
     tagline?: string | null;
     description?: string | null;
 };
+export type PublicMerchantPool = {
+    description: string;
+    id: number;
+    name: string;
+};
+export type PublicMerchantPoolPage = {
+    items: Array<PublicMerchantPool>;
+    page: number;
+    page_size: number;
+    total: number;
+};
+export type PublicMerchantService = {
+    description: string;
+    id: number;
+    merchant_id: number;
+    merchant_name: string;
+    models: Array<MerchantModelOffer>;
+    name: string;
+    pool_id: number;
+    protocol: 'openai_chat' | 'openai_responses' | 'openai_images' | 'openai_audio' | 'openai_speech' | 'xai_video';
+    updated_at: number;
+};
+export type PublicMerchantServicePage = {
+    items: Array<PublicMerchantService>;
+    page: number;
+    page_size: number;
+    total: number;
+};
 export type PublicOAuthLoginProvider = {
     id: string;
     display_name: string;
@@ -7012,6 +7040,122 @@ export type SubmitMerchantServiceResponses = {
     200: MerchantOwnedService;
 };
 export type SubmitMerchantServiceResponse = SubmitMerchantServiceResponses[keyof SubmitMerchantServiceResponses];
+export type ListPublicMerchantPoolsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        page?: number;
+        page_size?: number;
+    };
+    url: '/api/public/merchant-pools';
+};
+export type ListPublicMerchantPoolsErrors = {
+    400: {
+        [key: string]: unknown;
+    };
+    404: {
+        [key: string]: unknown;
+    };
+    409: {
+        [key: string]: unknown;
+    };
+    503: {
+        [key: string]: unknown;
+    };
+};
+export type ListPublicMerchantPoolsError = ListPublicMerchantPoolsErrors[keyof ListPublicMerchantPoolsErrors];
+export type ListPublicMerchantPoolsResponses = {
+    200: PublicMerchantPoolPage;
+};
+export type ListPublicMerchantPoolsResponse = ListPublicMerchantPoolsResponses[keyof ListPublicMerchantPoolsResponses];
+export type ListPublicMerchantPoolModelProvidersData = {
+    body?: never;
+    path: {
+        pool: number;
+    };
+    query?: never;
+    url: '/api/public/merchant-pools/{pool}/model-providers';
+};
+export type ListPublicMerchantPoolModelProvidersErrors = {
+    400: {
+        [key: string]: unknown;
+    };
+    404: {
+        [key: string]: unknown;
+    };
+    409: {
+        [key: string]: unknown;
+    };
+    503: {
+        [key: string]: unknown;
+    };
+};
+export type ListPublicMerchantPoolModelProvidersError = ListPublicMerchantPoolModelProvidersErrors[keyof ListPublicMerchantPoolModelProvidersErrors];
+export type ListPublicMerchantPoolModelProvidersResponses = {
+    200: MerchantCatalogProviderSummary;
+};
+export type ListPublicMerchantPoolModelProvidersResponse = ListPublicMerchantPoolModelProvidersResponses[keyof ListPublicMerchantPoolModelProvidersResponses];
+export type ListPublicMerchantPoolServicesData = {
+    body?: never;
+    path: {
+        pool: number;
+    };
+    query?: {
+        page?: number;
+        page_size?: number;
+        model?: string;
+        protocol?: string;
+        provider?: string;
+    };
+    url: '/api/public/merchant-pools/{pool}/services';
+};
+export type ListPublicMerchantPoolServicesErrors = {
+    400: {
+        [key: string]: unknown;
+    };
+    404: {
+        [key: string]: unknown;
+    };
+    409: {
+        [key: string]: unknown;
+    };
+    503: {
+        [key: string]: unknown;
+    };
+};
+export type ListPublicMerchantPoolServicesError = ListPublicMerchantPoolServicesErrors[keyof ListPublicMerchantPoolServicesErrors];
+export type ListPublicMerchantPoolServicesResponses = {
+    200: PublicMerchantServicePage;
+};
+export type ListPublicMerchantPoolServicesResponse = ListPublicMerchantPoolServicesResponses[keyof ListPublicMerchantPoolServicesResponses];
+export type GetPublicMerchantPoolServiceData = {
+    body?: never;
+    path: {
+        pool: number;
+        id: number;
+    };
+    query?: never;
+    url: '/api/public/merchant-pools/{pool}/services/{id}';
+};
+export type GetPublicMerchantPoolServiceErrors = {
+    400: {
+        [key: string]: unknown;
+    };
+    404: {
+        [key: string]: unknown;
+    };
+    409: {
+        [key: string]: unknown;
+    };
+    503: {
+        [key: string]: unknown;
+    };
+};
+export type GetPublicMerchantPoolServiceError = GetPublicMerchantPoolServiceErrors[keyof GetPublicMerchantPoolServiceErrors];
+export type GetPublicMerchantPoolServiceResponses = {
+    200: PublicMerchantService;
+};
+export type GetPublicMerchantPoolServiceResponse = GetPublicMerchantPoolServiceResponses[keyof GetPublicMerchantPoolServiceResponses];
 export type GetAdminCredentialModelPolicyData = {
     body?: never;
     path: {
