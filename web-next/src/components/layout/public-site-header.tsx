@@ -26,6 +26,7 @@ export function PublicSiteHeader({ logoUrl, siteName, navigation }: PublicSiteHe
   const links = siteNavigation?.header_links ?? []
   const builtinLinks = [
     { key: 'models', href: '/models', icon: 'solar:planet-2-linear', label: t('landing.nav.models') },
+    { key: 'merchantPool', href: '/merchant-pool', icon: 'solar:shop-2-linear', label: t('nav.sharedPool') },
     { key: 'api', href: '/api', icon: 'solar:code-linear', label: 'API', title: t('apiExplorer.nav'), mobileLabel: t('landing.nav.api') },
     { key: 'status', href: '/status', icon: 'solar:chart-square-linear', label: t('publicStatus.title') },
   ].filter(({ key }) => !siteNavigation?.hidden_header_items?.includes(key))

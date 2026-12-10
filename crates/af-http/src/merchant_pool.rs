@@ -28,7 +28,7 @@ struct MerchantHttpState {
     plugin_review: Arc<dyn MerchantPluginReviewService>,
 }
 
-/// Every operation is authenticated; role and ownership are checked in the service.
+/// Public reads use separate routes and are added outside the management authentication layer.
 pub fn build_merchant_pool_router(
     service: Arc<dyn MerchantPoolService>,
     plugin_review: Arc<dyn MerchantPluginReviewService>,
@@ -122,6 +122,19 @@ pub fn build_merchant_pool_router(
         .layer(DefaultBodyLimit::max(256 * 1024))
         .layer(RequestBodyLimitLayer::new(256 * 1024))
         .layer(authentication)
+        .route("/api/public/merchant-pools", get(public_pools))
+        .route(
+            "/api/public/merchant-pools/{pool}/services",
+            get(public_catalog),
+        )
+        .route(
+            "/api/public/merchant-pools/{pool}/model-providers",
+            get(public_catalog_providers),
+        )
+        .route(
+            "/api/public/merchant-pools/{pool}/services/{id}",
+            get(public_catalog_service),
+        )
         .with_state(MerchantHttpState {
             service,
             plugin_review,
@@ -193,6 +206,70 @@ pub(crate) fn created<T: Serialize>(value: T) -> Response {
     let mut response = no_store_json(value);
     *response.status_mut() = StatusCode::CREATED;
     response
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicPoolQuery {
+    page: Option<u32>,
+    page_size: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicCatalogQuery {
+    page: Option<u32>,
+    page_size: Option<u32>,
+    model: Option<String>,
+    provider: Option<String>,
+    protocol: Option<String>,
+}
+
+async fn public_pools(
+    State(s): State<MerchantHttpState>,
+    Query(query): Query<PublicPoolQuery>,
+) -> Result<Response, MerchantHttpError> {
+    let query = MerchantListQuery {
+        page: query.page,
+        page_size: query.page_size,
+        ..Default::default()
+    };
+    Ok(no_store_json(s.service.public_pools(query).await?))
+}
+async fn public_catalog(
+    State(s): State<MerchantHttpState>,
+    Path(pool): Path<i64>,
+    Query(query): Query<PublicCatalogQuery>,
+) -> Result<Response, MerchantHttpError> {
+    let query = MerchantListQuery {
+        page: query.page,
+        page_size: query.page_size,
+        model: query.model,
+        provider: query.provider,
+        protocol: query.protocol,
+        ..Default::default()
+    };
+    Ok(no_store_json(
+        s.service.public_catalog(id(pool)?, query).await?,
+    ))
+}
+async fn public_catalog_providers(
+    State(s): State<MerchantHttpState>,
+    Path(pool): Path<i64>,
+) -> Result<Response, MerchantHttpError> {
+    Ok(no_store_json(
+        s.service.public_catalog_providers(id(pool)?).await?,
+    ))
+}
+async fn public_catalog_service(
+    State(s): State<MerchantHttpState>,
+    Path((pool, service)): Path<(i64, i64)>,
+) -> Result<Response, MerchantHttpError> {
+    Ok(no_store_json(
+        s.service
+            .public_catalog_service(id(pool)?, id(service)?)
+            .await?,
+    ))
 }
 
 async fn list_pools(

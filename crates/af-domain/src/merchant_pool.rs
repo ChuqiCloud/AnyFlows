@@ -335,6 +335,42 @@ pub struct MerchantCatalogService {
     pub updated_at: i64,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct PublicMerchantPool {
+    pub id: i64,
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PublicMerchantService {
+    pub id: i64,
+    pub pool_id: i64,
+    pub merchant_id: i64,
+    pub merchant_name: String,
+    pub name: String,
+    pub description: String,
+    pub protocol: String,
+    pub models: Vec<MerchantModelOffer>,
+    pub updated_at: i64,
+}
+
+impl From<MerchantCatalogService> for PublicMerchantService {
+    fn from(service: MerchantCatalogService) -> Self {
+        Self {
+            id: service.id,
+            pool_id: service.pool_id,
+            merchant_id: service.merchant_id,
+            merchant_name: service.merchant_name,
+            name: service.name,
+            description: service.description,
+            protocol: service.protocol,
+            models: service.models,
+            updated_at: service.updated_at,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct MerchantCatalogProvider {
     pub name: Option<String>,

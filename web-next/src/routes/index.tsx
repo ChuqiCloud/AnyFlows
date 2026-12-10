@@ -21,6 +21,7 @@ type ConsoleOutletContext = {
 /* 公开页与控制台旧页都按需加载：首屏只跑控制台骨架，页面代码随访问路径拉取。 */
 const lazyLandingPage = lazyRoute(() => import('@/features/landing/landing-page'), 'LandingPage')
 const lazyPublicModelPage = lazyRoute(() => import('@/features/models/public-model-page'), 'PublicModelPage')
+const lazyPublicMerchantPoolPage = lazyRoute(() => import('@/features/merchant-pool/public-merchant-pool-page'), 'PublicMerchantPoolPage')
 const lazyApiExplorerPage = lazyRoute(() => import('@/features/api-explorer/api-explorer-page'), 'ApiExplorerPage')
 const lazySetupPage = lazyComponent(() => import('@/features/setup/setup-page'), 'SetupPage')
 const lazyRegistrationPage = lazyComponent(() => import('@/features/registration/registration-page'), 'RegistrationPage')
@@ -150,6 +151,8 @@ const gateModuleRoutes = moduleRoutes.filter(
 export const routes: RouteObject[] = [
   { index: true, element: lazyLandingPage },
   { path: 'models', element: lazyPublicModelPage },
+  { path: 'merchant-pool', element: lazyPublicMerchantPoolPage },
+  { path: 'merchant-pool/:pool/services/:service', element: lazyPublicMerchantPoolPage },
   { path: 'api', element: lazyApiExplorerPage },
   { path: 'register', element: <RegistrationRoute /> },
   { path: 'share/:token', element: <PlaygroundShareRoute /> },

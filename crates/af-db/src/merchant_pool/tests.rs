@@ -9,6 +9,8 @@ mod deletion_tests;
 mod pricing_validation_tests;
 #[path = "provider_tests.rs"]
 mod provider_tests;
+#[path = "public_catalog_tests.rs"]
+mod public_catalog_tests;
 #[path = "service_watch_tests.rs"]
 mod service_watch_tests;
 

@@ -65,6 +65,14 @@ const site = {
   authentication: { password_login_enabled: true, registration_enabled: false, registration_email_required: false, oauth_providers: [], turnstile_site_key: null },
 }
 let navigationVersion = 1
+const publicMerchantPool = { id: 42, name: 'CI shared pool', description: 'Public shared supply' }
+const publicMerchantService = {
+  id: 51, pool_id: 42, merchant_id: 6, merchant_name: 'CI merchant', name: 'CI shared service',
+  description: 'Public service description', protocol: 'openai_chat', updated_at: 1700000000,
+  models: [{ model: 'ci-merchant-model', provider: 'DeepSeek', sales_ratio_micros: 1000000, context_window: 8192,
+    max_output_tokens: 1024, supports_streaming: true, supports_tools: false, supports_vision: false,
+    prices: { currency: 'USD', unit: 'request', billing_mode: 'per_call', request_price: '0.0125', video_per_second: null, version: 1 } }],
+}
 const subscriptionPlan = {
   plan_id: 'ci-subscription-plan', name: 'CI subscription plan', quota_amount: 100000,
   cycle: 'monthly', plan_version: 1, price_provider: 'epay', price_currency: 'CNY', price_amount_minor: 1000,
@@ -160,7 +168,8 @@ try {
   }))
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const request = route.request()
-    const path = new URL(request.url()).pathname
+    const url = new URL(request.url())
+    const { pathname: path } = url
     const token = request.headers().authorization || ''
     const role = token.includes('ci-admin') ? 'admin' : token.includes('ci-user') ? 'user' : 'public'
     requests.push({ path, role })
@@ -272,6 +281,23 @@ try {
       case '/api/admin/site-settings': data = { ...site, version: navigationVersion }; break
       case '/api/setup/status': data = { setup_required: false }; break
       case '/api/announcements': data = { entries: [] }; break
+      case '/api/public/merchant-pools':
+        assert.equal(role, 'public')
+        data = { items: [publicMerchantPool], total: 1, page: 1, page_size: 100 }; break
+      case '/api/public/merchant-pools/42/model-providers':
+        assert.equal(role, 'public')
+        data = { providers: [{ name: 'DeepSeek', model_count: 1 }] }; break
+      case '/api/public/merchant-pools/42/services': {
+        assert.equal(role, 'public')
+        const selectedModel = url.searchParams.get('model')
+        const selectedProviders = url.searchParams.get('provider')
+        const matches = (!selectedModel || selectedModel === 'ci-merchant-model') && (!selectedProviders || JSON.parse(selectedProviders).includes('DeepSeek'))
+        data = { items: matches ? [publicMerchantService] : [], total: Number(matches), page: 1, page_size: 20 }
+        break
+      }
+      case '/api/public/merchant-pools/42/services/51':
+        assert.equal(role, 'public')
+        data = publicMerchantService; break
       case '/api/public/service-status': data = publicStatusMode === 'insufficient_data'
         ? { sampled_at: 1700086400, period_start: 1700000000, period_end: 1700086400, status: 'insufficient_data', api_ready: true, sample_count: null, successful_request_count: null, failed_request_count: null, unknown_request_count: null, availability_percent: null, average_success_duration_ms: null, hourly: [] }
         : publicStatusMode === 'monitoring'
@@ -789,6 +815,7 @@ try {
   const publicHeader = page.locator('header')
   await publicHeader.locator('a[href="/models"]:visible').waitFor()
   await publicHeader.locator('a[href="/status"]:visible').waitFor({ state: 'hidden' })
+  await publicHeader.locator('a[href="/merchant-pool"]:visible').waitFor({ state: 'hidden' })
 
   await open('/console/playground', 'user')
   await composer.waitFor()
@@ -806,6 +833,27 @@ try {
   await open('/console/playground', 'user')
   await item('merchantPool').waitFor()
   await page.getByText(sharedPool, { exact: true }).waitFor()
+
+  await open('/status')
+  await publicHeader.locator('a[href="/merchant-pool"]:visible').click()
+  await page.getByRole('heading', { name: sharedPool, exact: true }).waitFor()
+  await page.getByRole('button', { name: 'DeepSeek', exact: true }).click()
+  await page.waitForURL(url => url.searchParams.get('provider') === '["DeepSeek"]')
+  await page.getByRole('searchbox', { name: '模型', exact: true }).fill('ci-merchant-model')
+  const filtered = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/public/merchant-pools/42/services' && url.searchParams.get('model') === 'ci-merchant-model'
+  })
+  await page.getByRole('searchbox', { name: '模型', exact: true }).press('Enter')
+  assert.ok((await filtered).ok())
+  await page.getByRole('link', { name: publicMerchantService.name, exact: true }).click()
+  await page.waitForURL(url => url.pathname === '/merchant-pool/42/services/51')
+  await page.getByRole('heading', { name: publicMerchantService.name, exact: true }).waitFor()
+  await page.getByText(/\$0\.0125/).waitFor()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await noOverflow('Public merchant service details overflow at 390px')
+  await page.getByRole('link', { name: '在控制台使用', exact: true }).click()
+  await page.waitForURL(url => url.pathname === '/login' && url.searchParams.get('from') === '/console/merchant-pool/merchants/6?pool=42&service=51')
   assert.deepEqual(errors, [])
   console.log('Navigation browser checks passed for web-next: live public status and low-sample suppression, landing, language, user overview, subscription create failure and retry, terminal subscription orders after redirect, Playground composer layout and cancellation, group ratio input focus, administrator groups, and mobile drawer.')
 } catch (error) {
