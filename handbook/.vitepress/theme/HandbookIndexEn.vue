@@ -18,10 +18,11 @@ const sections = [
     ['Wallet and usage', '/en/guide/usage'],
     ['Shared pools', '/en/guide/merchant'],
   ] },
-  { name: 'Install and maintain', icon: Server, note: 'Release selection, desktop and server deployment, upgrade and backup.', links: [
+  { name: 'Install and maintain', icon: Server, note: 'Release selection, desktop, Linux and Docker deployment, upgrade and backup.', links: [
     ['Choose a release', '/en/install/download'],
     ['Desktop', '/en/install/desktop'],
     ['Linux', '/en/install/linux'],
+    ['Deploy with Docker', '/en/install/docker'],
     ['Admin and domain', '/en/install/site'],
     ['Backup and upgrade', '/en/install/upgrade'],
   ] },
@@ -43,6 +44,7 @@ const footerColumns = [
   { name: 'Handbook', links: [
     { title: 'First call', path: '/en/guide/first-call' },
     { title: 'Choose a release', path: '/en/install/download' },
+    { title: 'Deploy with Docker', path: '/en/install/docker' },
     { title: 'Channels', path: '/en/admin/channel' },
     { title: 'API reference', path: '/en/reference/' },
   ] },

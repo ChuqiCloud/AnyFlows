@@ -20,10 +20,11 @@ const sections = [
     ['钱包、额度与调用日志', '/guide/usage'],
     ['从共享池选择服务', '/guide/merchant'],
   ] },
-  { name: '安装与维护', icon: Server, note: '发行包选择、桌面与服务器部署、升级与备份。', links: [
+  { name: '安装与维护', icon: Server, note: '发行包选择、桌面、Linux 与 Docker 部署、升级与备份。', links: [
     ['选择发行包', '/install/download'],
     ['在自己的电脑上启动', '/install/desktop'],
     ['在 Linux 服务器上安装', '/install/linux'],
+    ['使用 Docker 部署', '/install/docker'],
     ['创建管理员与绑定域名', '/install/site'],
     ['备份、更新与恢复', '/install/upgrade'],
   ] },
@@ -45,6 +46,7 @@ const footerColumns = [
   { name: '手册', links: [
     { title: '第一次调用模型', path: '/guide/first-call' },
     { title: '选择发行包', path: '/install/download' },
+    { title: 'Docker 部署', path: '/install/docker' },
     { title: '接入第一个渠道', path: '/admin/channel' },
     { title: '接口目录', path: '/reference/' },
   ] },

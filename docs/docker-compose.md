@@ -1,6 +1,6 @@
 # Docker Compose 部署
 
-仓库提供从源码构建的 Compose 配置，包含 AnyFlows、PostgreSQL 和 Redis。直接运行服务可使用 [二进制包](deployment-and-configuration.md)。
+仓库的 `docker-compose.yml` 从源码构建 AnyFlows，并启动 PostgreSQL 和 Redis。使用 Docker Hub 已发布镜像时，按[文档站 Docker 教程](https://docs.anyflows.cn/install/docker.html)部署。直接运行服务可使用[二进制包](deployment-and-configuration.md)。
 
 ## 安装
 

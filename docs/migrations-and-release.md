@@ -59,7 +59,15 @@ curl --fail http://127.0.0.1:8080/readyz
 
 多节点升级时，将待升级节点从负载均衡摘除，等待长请求结束后停止服务。由一个新版本节点完成迁移并检查就绪，再启动其余节点。未确认跨版本兼容时使用维护窗口，详见 [多节点部署](multi-node-deployment.md)。
 
-容器部署完成备份并检出目标源码版本后，执行 `docker compose --env-file .env up -d --build`。失败时保留数据卷，检查日志和迁移状态，确认兼容后恢复旧镜像或部署修复版本。
+使用 Docker Hub 镜像时，先备份数据库和计费 WAL，再将 `.env` 中的 `ANYFLOWS_IMAGE` 改为目标标签：
+
+```bash
+docker compose --env-file .env -f docker-compose.hub.yml pull app
+docker compose --env-file .env -f docker-compose.hub.yml up -d --no-build app
+curl --fail http://127.0.0.1:8080/readyz
+```
+
+从源码构建时，检出目标版本并执行 `docker compose --env-file .env up -d --build`。容器升级失败时保留数据卷，检查日志和迁移状态，再确认数据库兼容后回退到上一镜像或部署修复版本。
 
 ## 升级后确认
 
