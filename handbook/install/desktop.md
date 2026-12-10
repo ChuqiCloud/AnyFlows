@@ -1,73 +1,68 @@
 # 在自己的电脑上启动
 
-选一个长期保留的文件夹。首次启动将在工作目录创建数据库和运行数据，之后从同一目录启动。下面以 `v0.3.0-rc.1` 为例，下载其他版本时把文件名换成实际名称。
+选一个长期保留的文件夹。首次启动会在这个目录里创建数据库和运行数据，之后每次都从同一目录启动。
 
 ## Windows
 
-在下载目录的地址栏输入 `powershell`，回车。以下示例使用 x64 的 ZIP 包。
+解压 ZIP 包，进入有 `start.cmd` 的那层目录。ARM64 机器下载 `windows-arm64.zip`。
+
+生成两个 32 字节随机值，一个用于签发登录会话，一个用于加密上游凭据。运行两次，每次得到一个不同的值：
 
 ```powershell
-$package = 'anyflows-v0.3.0-rc.1-windows-amd64'
-$expected = ((Get-Content "$package.zip.sha256" -Raw).Trim() -split '\s+')[0]
-if ((Get-FileHash "$package.zip" -Algorithm SHA256).Hash -ne $expected) {
-    throw '校验失败，请重新下载归档和校验文件'
-}
-Expand-Archive "$package.zip" -DestinationPath .
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 ```
 
-打开解压出的文件夹，在 **有 `start.cmd` 的那层目录** 打开 PowerShell。以下命令只在首次配置时运行，已有 `.env` 时会停止。两次生成的随机值分别用于登录会话和保存上游凭据。
+在同目录新建 `.env`，写入以下内容并替换两处占位符。已有 `.env` 时保留原文件，覆盖会让已保存的上游凭据无法解密。
+
+```dotenv
+AF_SERVER__BIND=127.0.0.1:8080
+AF_DATABASE__URL=sqlite://anyflows.db?mode=rwc
+AF_AUTH__SESSION_SIGNING_KEY=第一个随机值
+AF_CREDENTIAL_ENCRYPTION__KEY_ID=primary
+AF_CREDENTIAL_ENCRYPTION__KEY=第二个随机值
+```
+
+启动：
 
 ```powershell
-if (Test-Path .env) { throw '已有 .env，请保留原配置' }
-function New-AnyFlowsSecret {
-    $bytes = New-Object byte[] 32
-    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-    [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
-}
-@(
-    'AF_DATABASE__URL=sqlite://anyflows.db?mode=rwc'
-    'AF_SERVER__BIND=127.0.0.1:8080'
-    "AF_AUTH__SESSION_SIGNING_KEY=$(New-AnyFlowsSecret)"
-    'AF_CREDENTIAL_ENCRYPTION__KEY_ID=primary'
-    "AF_CREDENTIAL_ENCRYPTION__KEY=$(New-AnyFlowsSecret)"
-) | Set-Content .env -Encoding ascii
 .\start.cmd
 ```
 
 ## macOS
 
-在终端进入下载目录。Apple 芯片的命令如下，Intel 机器将 `arm64` 改为 `amd64`。
+Apple 芯片用 `macos-arm64.tar.gz`，Intel 机器用 `macos-amd64.tar.gz`。校验并解压后进入目录：
 
 ```bash
-PACKAGE='anyflows-v0.3.0-rc.1-macos-arm64'
-shasum -a 256 -c "$PACKAGE.tar.gz.sha256" &&
-  tar -xzf "$PACKAGE.tar.gz" &&
-  cd "$PACKAGE"
+shasum -a 256 -c anyflows-v0.3.0-rc.1-macos-arm64.tar.gz.sha256
+tar -xzf anyflows-v0.3.0-rc.1-macos-arm64.tar.gz
+cd anyflows-v0.3.0-rc.1-macos-arm64
 ```
 
-看到 `OK` 后，在含 `start.sh` 的目录执行下面的命令。`noclobber` 会保护已有的配置文件。
-
-```bash
-(
-  set -eC
-  umask 077
-  session_key=$(openssl rand -base64 32)
-  encryption_key=$(openssl rand -base64 32)
-  {
-    printf '%s\n' 'AF_SERVER__BIND=127.0.0.1:8080' 'AF_DATABASE__URL=sqlite://anyflows.db?mode=rwc' 'AF_CREDENTIAL_ENCRYPTION__KEY_ID=primary'
-    printf 'AF_AUTH__SESSION_SIGNING_KEY=%s\n' "$(printf %s "$session_key" | tr '+/' '-_' | tr -d '=')"
-    printf 'AF_CREDENTIAL_ENCRYPTION__KEY=%s\n' "$(printf %s "$encryption_key" | tr '+/' '-_' | tr -d '=')"
-  } > .env
-)
-```
+用 `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='` 生成两个随机值，在含 `start.sh` 的目录新建 `.env`，写入与 Windows 相同的五项配置，然后启动：
 
 ```bash
 ./start.sh
 ```
 
+## 启动器
+
+`start.cmd` 和 `start.sh` 都是启动器 `anyflows-launcher` 的入口，推荐用它托管主程序。
+
+- **在线更新**：控制台「系统设置 → 关于 AnyFlows → 系统版本与更新」里的「下载并安装」由启动器完成。它等主程序退出后装入已校验的新版本，再自动拉起主程序，不需要手动重启。
+- **崩溃自愈**：主程序异常退出后自动重启。连续失败 5 次会停止重试，避免无限重启循环。
+- **优雅停止**：停止启动器会先通知主程序优雅退出。在启动它的窗口按 Ctrl+C 即停止服务。
+
+启动器自己不会被自动替换或升级，需要升级时用新版发行包手动替换。状态目录是启动目录下的 `.anyflows-launcher`，重装时保留它。
+
+可以直接运行 `anyflows` 裸启动，但网页端「下载并安装」不会自动重启进程，需要手动重启。启动器的完整参数见 `anyflows-launcher --help`。
+
 ## 确认已启动
 
-保持终端打开，在浏览器访问 `http://127.0.0.1:8080/readyz`。收到成功响应后打开 `http://127.0.0.1:8080`，进入控制台创建管理员。要停止服务，在启动它的窗口按 Ctrl+C。再次运行时直接执行启动脚本，保留 `.env`、数据库和数据目录。
+保持终端窗口打开，浏览器访问 `http://127.0.0.1:8080/readyz`。收到成功响应后打开 `http://127.0.0.1:8080`，进入控制台创建管理员。
+
+再次运行时直接执行启动脚本，保留 `.env`、数据库和数据目录。
 
 [下一步：接入第一个渠道](../admin/channel)

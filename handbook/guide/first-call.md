@@ -10,7 +10,7 @@
 
 ## 查出可以使用的模型
 
-在自己的电脑上打开终端。下面的地址适用于 AnyFlows 官方业务站。自建站点换成自己的 HTTPS 域名。输入 Key 时屏幕不会显示字符。
+在自己的电脑上打开终端。下面的地址适用于 AnyFlows 官方业务站，自建站点换成自己的 HTTPS 域名。输入 Key 时屏幕不会显示字符。
 
 ::: code-group
 
@@ -57,4 +57,6 @@ $reply.choices[0].message.content
 
 :::
 
-在 Bash 返回的 JSON 中，`choices[0].message.content` 是模型回复。打开控制台的调用日志，按刚创建的 Key 和时间找到这笔请求。[核对用量和扣费](./usage) · [连接日常使用的客户端](./clients)
+返回的 JSON 里 `choices[0].message.content` 就是模型回复。打开控制台的调用日志，按刚创建的 Key 和时间找到这笔请求。
+
+[核对用量和扣费](./usage) · [连接日常使用的客户端](./clients)
