@@ -26,6 +26,7 @@ if [ ! -f "$env_file" ]; then
 fi
 
 cd "$root_dir"
-docker compose --env-file "$env_file" config --quiet
-docker compose --env-file "$env_file" up -d --build
-docker compose --env-file "$env_file" ps
+set -- --env-file "$env_file" -f docker-compose.yml -f docker-compose.build.yml
+docker compose "$@" config --quiet
+docker compose "$@" up -d --build
+docker compose "$@" ps

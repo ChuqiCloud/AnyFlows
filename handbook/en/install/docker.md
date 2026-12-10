@@ -1,61 +1,61 @@
 # Deploy with Docker
 
-Docker Hub provides amd64 and arm64 images. Docker selects the image for the server's architecture. Stable releases also have the `latest` tag. Use the full version tag for a pre-release, such as `v0.3.0-rc.1`. See the [Docker Hub tags](https://hub.docker.com/r/mryunqi/anyflows/tags).
+Docker Compose runs AnyFlows, PostgreSQL and Redis on one Linux host. The AnyFlows image supports amd64 and arm64.
 
 ## Prepare a Linux server
 
-Install Docker Engine, the Docker Compose plugin, Git, OpenSSL and curl on a Linux host. This Compose file uses host networking and binds AnyFlows, PostgreSQL and Redis to loopback ports 8080, 5432 and 6379. Keep those ports free.
+Install Docker Engine, the Docker Compose plugin, OpenSSL and curl. Compose uses host networking. AnyFlows, PostgreSQL and Redis listen on loopback ports 8080, 5432 and 6379. Keep those ports free.
 
 ## Configure and start
 
-Get the deployment files and generate a database password and service keys:
+Create a deployment directory and download `docker-compose.yml`.
 
 ```bash
-git clone --depth 1 https://github.com/ChuqiCloud/AnyFlows.git
-cd AnyFlows
-sh scripts/deploy/init-env.sh
+mkdir -p anyflows
+cd anyflows
+curl -fLO https://raw.githubusercontent.com/ChuqiCloud/AnyFlows/main/docker-compose.yml
 ```
 
-Edit the generated `.env` file and set the Docker Hub image tag to run. Replace the example with a version available on Docker Hub:
+Generate a database password. Run the second command twice to create one key for signing sessions and another for encrypting credentials.
+
+```bash
+openssl rand -hex 24
+openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
+```
+
+Run `umask 077` in the same directory, then create `.env` in your editor and fill in the password and keys. The example pins `v0.3.0-rc.1`. Once a stable image is available, you can omit `ANYFLOWS_IMAGE` to use the default `latest` tag. [Docker Hub tags](https://hub.docker.com/r/mryunqi/anyflows/tags)
 
 ```dotenv
 ANYFLOWS_IMAGE=mryunqi/anyflows:v0.3.0-rc.1
+POSTGRES_PASSWORD=replace-with-database-password
+AF_AUTH__SESSION_SIGNING_KEY=replace-with-session-signing-key
+AF_CREDENTIAL_ENCRYPTION__KEY=replace-with-credential-encryption-key
 ```
 
-Check the Compose configuration, pull the image and start the services:
+Start the services and check readiness on the server.
 
 ```bash
-docker compose --env-file .env -f docker-compose.hub.yml config --quiet
-docker compose --env-file .env -f docker-compose.hub.yml pull
-docker compose --env-file .env -f docker-compose.hub.yml up -d
-docker compose --env-file .env -f docker-compose.hub.yml ps
-docker compose --env-file .env -f docker-compose.hub.yml logs --tail 100 app
+docker compose up -d
+docker compose ps
 curl --fail http://127.0.0.1:8080/readyz
 ```
 
-Once the container is ready, [create the administrator account and configure the domain](./site), then set up a reverse proxy and HTTPS on the same Linux host. The app listens on `127.0.0.1:8080`. Compose does not publish the database or Redis ports externally.
+The first start creates the database tables. If the app stays unready, check `docker compose logs --tail 100 app`. Once it is ready, use an SSH tunnel to create the administrator account, then set up an HTTPS reverse proxy on the same host. [Admin and domain](./site)
 
 ## Upgrade
 
-Back up the database and billing WAL. Change `ANYFLOWS_IMAGE` in `.env` to the target version, then pull the image and recreate the app container:
+Back up `.env`, the database and the data volumes, and record the current image tag. Set `ANYFLOWS_IMAGE` to the target version, then pull the image and update the app container.
 
 ```bash
-docker compose --env-file .env -f docker-compose.hub.yml pull app
-docker compose --env-file .env -f docker-compose.hub.yml up -d --no-build app
-docker compose --env-file .env -f docker-compose.hub.yml ps
+docker compose pull app
+docker compose up -d app
 curl --fail http://127.0.0.1:8080/readyz
 ```
 
-Before rolling back, check that the previous version supports the current database schema and configuration. If it does, set `ANYFLOWS_IMAGE` to the previous version and run the commands above. If a migration made the schema incompatible, deploy a fixed release or restore a compatible version, configuration and data from your pre-upgrade backups. See [Backup, upgrade and recovery](./upgrade).
-
-Containers report available versions but do not replace their own binaries. Change the image tag to upgrade. For a source build, see the [repository's Docker Compose guide](https://github.com/ChuqiCloud/AnyFlows/blob/main/docs/docker-compose.md).
+Before rolling back, check that the previous version supports the current database schema and configuration. If it does, set `ANYFLOWS_IMAGE` to the previous version and run the commands above. If the schema is incompatible, restore the previous release, configuration and data from your pre-upgrade backup. [Backups and upgrades](https://github.com/ChuqiCloud/AnyFlows/blob/main/docs/migrations-and-release.md)
 
 ## Data and shutdown
 
-PostgreSQL, Redis and billing WAL use the `postgres-data`, `redis-data` and `billing-wal` named volumes. Back up these volumes and the `.env` file. Stop the services and keep their data:
+PostgreSQL and Redis use the `postgres-data` and `redis-data` named volumes. The `billing-wal` volume mounts at `/app/data` and holds the billing WAL and app files. `docker compose down` stops the services and keeps the volumes. `docker compose down -v` deletes them.
 
-```bash
-docker compose --env-file .env -f docker-compose.hub.yml down
-```
-
-Running `down -v` deletes the database, Redis and WAL volumes. This Compose file runs on one host. Multi-host deployments need shared database and Redis services and load balancing.
+To build your own image, use the repository's build configuration. [Build with Docker Compose](https://github.com/ChuqiCloud/AnyFlows/blob/main/docs/docker-compose.md)
