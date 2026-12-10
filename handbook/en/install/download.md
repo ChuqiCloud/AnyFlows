@@ -18,5 +18,6 @@ Linux packages need glibc 2.36 or newer and OpenSSL 3, for example Debian 12. ma
 
 - [Run on Windows or Mac](./desktop): the program and data stay on your machine.
 - [Install on a Linux server](./linux): the service starts with the system and can serve API traffic on your own domain.
+- [Deploy with Docker](./docker): pull the Linux image from Docker Hub.
 
 The release already contains the web console. That one archive is all you need to open the console and run the program.

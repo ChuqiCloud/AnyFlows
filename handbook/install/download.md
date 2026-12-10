@@ -18,5 +18,6 @@ Linux 包需要 glibc 2.36 或更新版本及 OpenSSL 3，例如 Debian 12。mac
 
 - [Windows 或 Mac 上运行](./desktop)，程序和数据都放在本机。
 - [Linux 服务器安装](./linux)，服务随系统启动，可用域名对外提供 API。
+- [使用 Docker 部署](./docker)，从 Docker Hub 拉取 Linux 容器镜像。
 
 发行包已包含网页控制台。打开控制台和运行程序只需要这一个包。

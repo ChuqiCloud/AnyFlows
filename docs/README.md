@@ -6,7 +6,8 @@
 | --- | --- |
 | [系统能力与架构说明](project-strengths.md) | 请求处理、路由、计费、部署架构与功能状态 |
 | [二进制部署](deployment-and-configuration.md) | 下载、校验、手动配置、systemd 和初始化 |
-| [Docker Compose](docker-compose.md) | 源码构建容器、配置和数据卷 |
+| [Docker Hub 镜像部署](https://docs.anyflows.cn/install/docker.html) | Docker Hub 多架构镜像与 Compose 启停、升级 |
+| [Docker Compose 源码构建](docker-compose.md) | 从源码构建容器、配置和数据卷 |
 | [多节点部署](multi-node-deployment.md) | 共享依赖、负载均衡和升级顺序 |
 | [配置参考](configuration.md) | 环境变量、密钥和代理 |
 | [升级与备份](migrations-and-release.md) | 数据备份、迁移、升级和回退 |

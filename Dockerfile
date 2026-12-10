@@ -9,7 +9,7 @@ RUN corepack pnpm@10.33.0 --dir web-next install --frozen-lockfile
 COPY web-next ./web-next
 RUN corepack pnpm@10.33.0 --dir web-next build
 
-# 第二阶段编译带前端内嵌资源的 Linux amd64 单二进制。
+# 第二阶段编译带前端内嵌资源的 Linux 单二进制。
 FROM rust:1.97.1-bookworm AS builder
 
 WORKDIR /workspace

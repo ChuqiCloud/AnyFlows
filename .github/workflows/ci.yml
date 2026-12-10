@@ -140,7 +140,7 @@ jobs:
             echo "database=$(matches '^(crates/af-db/|tools/ci/(run-db-migration-test|container-test-runner)\.sh$|Cargo\.(toml|lock)$|rust-toolchain\.toml$)')"
             echo "redis=$(matches '^(crates/af-cache/|tools/ci/(run-cache-redis-test|container-test-runner)\.sh$|Cargo\.(toml|lock)$|rust-toolchain\.toml$)')"
             echo "clickhouse=$(matches '^(crates/af-server/src/admin_dashboard_storage/clickhouse\.rs$|crates/af-server/tests/admin_dashboard_chain\.rs$|tools/ci/run-clickhouse-integration-test\.sh$)')"
-            echo "deployment=$(matches '^(Dockerfile$|docker-compose\.ya?ml$|\.dockerignore$|scripts/deploy/)')"
+            echo "deployment=$(matches '^(Dockerfile$|docker-compose(\.hub)?\.ya?ml$|\.dockerignore$|scripts/deploy/)')"
             echo "systemd=$(matches '^(scripts/systemd/|tools/ci/(package-release|finalize-release|test-release-scripts|verify-release-tag)\.sh$|\.cnb/release\.yml$)')"
             echo "release=$(matches '^(crates/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|\.github/workflows/(ci|publish-public-release|release-checks)\.yml$|tools/ci/(build-linux-release|package-release|finalize-release|test-release-scripts|verify-release-tag)\.sh$|tools/ci/.*platform\.py$)')"
             echo "openapi=$(matches '^(web/openapi/openapi\.json$|web-next/openapi/openapi\.json$|tools/xtask/|\.github/workflows/ci\.yml$)')"
@@ -186,6 +186,7 @@ jobs:
             'AF_CREDENTIAL_ENCRYPTION__KEY=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' \
             > .env
           docker compose --env-file .env config --quiet
+          docker compose --env-file .env -f docker-compose.hub.yml config --quiet
 
       - name: Build runtime image
         shell: bash
