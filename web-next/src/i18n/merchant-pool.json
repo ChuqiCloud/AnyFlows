@@ -238,6 +238,19 @@
       "alreadyAdded": "已添加",
       "useTypedName": "使用模型名：{{model}}"
     },
+    "batchPicker": {
+      "open": "批量选择模型",
+      "title": "批量选择平台模型",
+      "search": "搜索平台模型（批量）",
+      "priceHint": "价格为当前账号可见的目录参考价，单位美元，不是你的最终售价；实际售价以报价预览和平台审核为准。",
+      "empty": "当前目录没有匹配结果。可关闭后在模型卡片里直接输入新模型名。",
+      "capacity": "已选 {{selected}} 个，本次最多还能添加 {{count}} 个。",
+      "add": "添加所选（{{count}}）",
+      "free": "免费",
+      "noPrice": "暂无价卡",
+      "perCall": "每次 ${{price}}",
+      "perToken": "输入 ${{input}} / 输出 ${{output}}"
+    },
     "canonicalModel": "平台模型名",
     "upstreamModel": "上游模型映射",
     "modelRatio": "该模型销售倍率",
@@ -901,6 +914,19 @@
       "empty": "No matching models in this catalog. Enter a new model name, save and submit for review; an administrator can complete its metadata and price card.",
       "alreadyAdded": "Already added",
       "useTypedName": "Use model name: {{model}}"
+    },
+    "batchPicker": {
+      "open": "Select multiple models",
+      "title": "Select platform models",
+      "search": "Search platform models (batch)",
+      "priceHint": "Prices are catalog reference prices visible to your account, in USD. They are not your final sale price; the quote preview and platform review decide that.",
+      "empty": "No matching models in this catalog. Close this dialog and enter a new model name in a model card instead.",
+      "capacity": "{{selected}} selected. Up to {{count}} more can be added now.",
+      "add": "Add selected ({{count}})",
+      "free": "Free",
+      "noPrice": "No price card",
+      "perCall": "${{price}} per call",
+      "perToken": "Input ${{input}} / output ${{output}}"
     },
     "canonicalModel": "Platform model name",
     "upstreamModel": "Upstream model mapping",
