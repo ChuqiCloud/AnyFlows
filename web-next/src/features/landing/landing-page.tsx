@@ -236,18 +236,18 @@ export function LandingPage() {
             <div className="next-landing-rise flex min-w-0 flex-col justify-center">
               <div className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1 text-xs font-mono font-medium text-primary shadow-xs tracking-wider uppercase">
                 <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-                <span>AI GATEWAY & RUNTIME INFRASTRUCTURE</span>
+                <span>{t('landing.hero.eyebrow')}</span>
               </div>
 
               <h1 className="mt-5 max-w-2xl text-3xl font-semibold leading-[1.1] tracking-[-0.03em] break-words sm:mt-6 sm:text-6xl sm:leading-[1.06] sm:tracking-[-0.04em] lg:text-6.5xl text-foreground">
-                一个网关，连接
+                {t('landing.hero.headline')}
                 <span className="block mt-1 bg-gradient-to-r from-primary via-brand to-info bg-clip-text text-transparent">
-                  全球领先 AI 模型
+                  {t('landing.hero.headlineAccent')}
                 </span>
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:mt-6 sm:text-lg sm:leading-8">
-                统一 Base URL 与 API Key，多线路毫秒级智能调度。公开模型价格与请求级明细，几分钟即可直连 Claude Code、Cursor 与生产级业务系统。
+                {t('landing.hero.siteDescription')}
               </p>
 
               {/* Action Buttons */}
@@ -309,27 +309,27 @@ export function LandingPage() {
                   <div className="font-mono text-[0.6875rem] font-semibold text-primary tracking-wider">
                     01 / PROTOCOL
                   </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground">统一接口与协议</div>
+                  <div className="mt-1 text-xs font-semibold text-foreground">{t('landing.pageUi.protocolTitle')}</div>
                   <div className="mt-1 text-[0.6875rem] leading-normal text-muted-foreground">
-                    兼容 OpenAI 与 Anthropic，零代码重构无缝接入。
+                    {t('landing.pageUi.protocolDescription')}
                   </div>
                 </div>
                 <div className="sm:px-4 sm:border-l border-[var(--hairline)]">
                   <div className="font-mono text-[0.6875rem] font-semibold text-primary tracking-wider">
                     02 / SMART ROUTE
                   </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground">多线路智能调度</div>
+                  <div className="mt-1 text-xs font-semibold text-foreground">{t('landing.pageUi.routingTitle')}</div>
                   <div className="mt-1 text-[0.6875rem] leading-normal text-muted-foreground">
-                    心跳探活与权重配比，上游异常秒级自动降级。
+                    {t('landing.pageUi.routingDescription')}
                   </div>
                 </div>
                 <div className="sm:pl-4 sm:border-l border-[var(--hairline)]">
                   <div className="font-mono text-[0.6875rem] font-semibold text-primary tracking-wider">
                     03 / AUDIT
                   </div>
-                  <div className="mt-1 text-xs font-semibold text-foreground">价格与用量明细</div>
+                  <div className="mt-1 text-xs font-semibold text-foreground">{t('landing.pageUi.billingTitle')}</div>
                   <div className="mt-1 text-[0.6875rem] leading-normal text-muted-foreground">
-                    公开透明计价，请求级冻结核销，每一笔都能查。
+                    {t('landing.pageUi.billingDescription')}
                   </div>
                 </div>
               </div>
@@ -343,6 +343,49 @@ export function LandingPage() {
           </section>
 
         </div>
+
+        {/* ===================== PRODUCT SHOWCASE ===================== */}
+        <section className="mx-auto w-full max-w-[1240px] px-4 pb-20 sm:px-6 sm:pb-24 lg:px-8">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+                {t('landing.showcase.eyebrow')}
+              </p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                {t('landing.showcase.heading')}
+              </h2>
+              <p className="mt-2.5 text-sm leading-6 text-muted-foreground sm:text-base">
+                {t('landing.showcase.description')}
+              </p>
+            </div>
+            <RouterLink
+              to="/models"
+              className="group inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
+            >
+              <span>{t('landing.nav.models')}</span>
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+            </RouterLink>
+          </div>
+
+          {/* 真实界面截图：窗口框 + 轻微光晕，下缘用渐隐收进页面底 */}
+          <figure className="relative mt-10">
+            <div
+              className="pointer-events-none absolute -inset-x-4 -top-6 h-40 rounded-[32px] bg-gradient-to-r from-primary/20 via-brand/15 to-success/15 blur-3xl"
+              aria-hidden="true"
+            />
+            <div className="relative overflow-hidden rounded-2xl border border-[var(--hairline)] bg-surface-1 shadow-2xl">
+              <img
+                className="block h-auto w-full"
+                src="/assets/landing/model-catalog.jpg"
+                alt={t('landing.showcase.caption')}
+                width={2880}
+                height={1880}
+                loading="lazy"
+              />
+            </div>
+            <figcaption className="mt-3 text-xs text-muted-foreground">{t('landing.showcase.caption')}</figcaption>
+          </figure>
+        </section>
 
         {/* ===================== FEATURED MODELS & LIVE PRICING MATRIX ===================== */}
         <FeaturedModelsTable />
@@ -388,7 +431,7 @@ export function LandingPage() {
                   Anthropic Key
                 </span>
                 <span className="rounded bg-surface-2 px-2 py-0.5 text-[0.6875rem] text-muted-foreground font-mono">
-                  分组倍率
+                  {t('landing.pageUi.groupMultipliers')}
                 </span>
               </div>
             </div>
@@ -439,13 +482,13 @@ export function LandingPage() {
               </p>
               <div className="mt-5 flex flex-wrap gap-1.5 pt-4 border-t border-[var(--hairline)]">
                 <span className="rounded bg-surface-2 px-2 py-0.5 text-[0.6875rem] text-muted-foreground font-mono">
-                  跨站容灾
+                  {t('landing.pageUi.crossProviderFallback')}
                 </span>
                 <span className="rounded bg-surface-2 px-2 py-0.5 text-[0.6875rem] text-muted-foreground font-mono">
-                  智能择优
+                  {t('landing.pageUi.routingPolicies')}
                 </span>
                 <span className="rounded bg-surface-2 px-2 py-0.5 text-[0.6875rem] text-muted-foreground font-mono">
-                  零丢包无感降级
+                  {t('landing.pageUi.retryStrategies')}
                 </span>
               </div>
             </div>
@@ -487,9 +530,9 @@ export function LandingPage() {
                   <div className="next-landing-route-destinations"><span /><span /><span /></div>
                 </div>
                 <div className="relative z-10 mt-6 flex flex-wrap gap-2 text-xs text-muted-foreground font-medium">
-                  <span className="rounded-full bg-surface-2 px-2.5 py-1">⚡️ 权重分发</span>
-                  <span className="rounded-full bg-surface-2 px-2.5 py-1">🛡 心跳探活</span>
-                  <span className="rounded-full bg-surface-2 px-2.5 py-1">🔄 自动秒级降级</span>
+                  <span className="rounded-full bg-surface-2 px-2.5 py-1">{t('landing.pageUi.weightedRouting')}</span>
+                  <span className="rounded-full bg-surface-2 px-2.5 py-1">{t('landing.pageUi.healthProbes')}</span>
+                  <span className="rounded-full bg-surface-2 px-2.5 py-1">{t('landing.pageUi.configuredFallback')}</span>
                 </div>
               </article>
 
@@ -497,7 +540,7 @@ export function LandingPage() {
               <JourneyCard
                 icon={CircleDollarSign}
                 tone="billing"
-                badge="透明核算"
+                badge={t('landing.pageUi.badges.billing')}
                 title={t('landing.feature.billing.title')}
               >
                 {t('landing.feature.billing.body')}
@@ -507,7 +550,7 @@ export function LandingPage() {
               <JourneyCard
                 icon={HeartPulse}
                 tone="health"
-                badge="探活熔断"
+                badge={t('landing.pageUi.badges.health')}
                 title={t('landing.feature.health.title')}
               >
                 {t('landing.feature.health.body')}
@@ -517,7 +560,7 @@ export function LandingPage() {
               <JourneyCard
                 icon={Layers3}
                 tone="streaming"
-                badge="极速 SSE"
+                badge={t('landing.pageUi.badges.streaming')}
                 title={t('landing.feature.streaming.title')}
               >
                 {t('landing.feature.streaming.body')}
@@ -527,7 +570,7 @@ export function LandingPage() {
               <JourneyCard
                 icon={Network}
                 tone="enterprise"
-                badge="团队协作"
+                badge={t('landing.pageUi.badges.pool')}
                 title={t('landing.feature.enterprise.title')}
               >
                 {t('landing.feature.enterprise.body')}
@@ -537,13 +580,14 @@ export function LandingPage() {
         </section>
 
         {/* ===================== LIVE REQUEST JOURNEY & DEMO ===================== */}
-        <section className="border-t border-[var(--hairline)] bg-background">
+        {/* 深色带：无论浅色还是深色主题都固定用深底，给整页一个节奏断点 */}
+        <section className="dark next-landing-band border-t border-[var(--hairline)]">
           <div className="mx-auto grid w-full max-w-[1240px] gap-10 px-4 py-20 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-center lg:px-8">
             <div>
               <p className="font-mono text-xs font-semibold tracking-[0.2em] text-primary uppercase">
                 {t('landing.home.status.eyebrow')}
               </p>
-              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-foreground">
+              <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                 {t('landing.home.status.heading')}
               </h2>
               <p className="mt-2.5 max-w-lg text-base leading-7 text-muted-foreground">
@@ -634,15 +678,15 @@ export function LandingPage() {
               <div className="relative z-10 max-w-2xl">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-mono font-medium text-primary uppercase tracking-wider">
                   <Sparkles className="size-3.5" />
-                  <span>START BUILDING NOW</span>
+                  <span>{t('landing.pageUi.ctaBadge')}</span>
                 </div>
 
                 <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-                  准备好让 AI 开发更稳定了吗？
+                  {t('landing.pageUi.ctaTitle')}
                 </h2>
 
                 <p className="mt-4 text-base leading-7 text-muted-foreground sm:text-lg">
-                  一个入口，稳定连接全球顶级大模型与开发者工具。无需繁琐配置，几分钟即可开启高效调用与毫秒级容灾。
+                  {t('landing.pageUi.ctaDescription')}
                 </p>
 
                 <div className="mt-8 flex flex-wrap gap-3">
@@ -677,9 +721,9 @@ export function LandingPage() {
                 </div>
 
                 <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-                  <span>✓ 5 分钟极速接入</span>
-                  <span>✓ 零改动兼容官方 SDK 与 Agent</span>
-                  <span>✓ 7×24 小时高可用路由保障</span>
+                  <span>{t('landing.pageUi.clientExamples')}</span>
+                  <span>{t('landing.pageUi.sdkCompatibility')}</span>
+                  <span>{t('landing.pageUi.routingRetries')}</span>
                 </div>
               </div>
             </div>

@@ -17,6 +17,7 @@ import {
   Terminal,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
+import { useTranslation } from 'react-i18next'
 
 interface EcosystemItem {
   name: string
@@ -46,6 +47,7 @@ const ecosystemItems: EcosystemItem[] = [
 ]
 
 export function EcosystemStrip() {
+  const { t } = useTranslation()
   const duplicated = [...ecosystemItems, ...ecosystemItems]
 
   return (
@@ -53,7 +55,7 @@ export function EcosystemStrip() {
       {/* Label and Subtitle */}
       <div className="mx-auto mb-4 max-w-[1240px] px-4 text-center">
         <p className="text-[0.6875rem] font-semibold tracking-[0.2em] text-muted-foreground/80 uppercase">
-          可用模型 · 可用系统 · 开发工具与 Agent 生态
+          {t('landing.home.ecosystem.models')} · {t('landing.home.ecosystem.platforms')} · {t('landing.home.ecosystem.tools')}
         </p>
       </div>
 

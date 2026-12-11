@@ -42,7 +42,7 @@ curl $OPENAI_BASE_URL/chat/completions \\
   }'`,
       rendered: (
         <>
-          <div className="text-muted-foreground/75"># 1. 设置统一 Base URL 与 API Key</div>
+          <div className="text-muted-foreground/75"># {t('landing.terminalUi.configure')}</div>
           <div>
             <span className="text-primary font-medium">export </span>
             <span className="text-foreground">OPENAI_BASE_URL</span>
@@ -55,7 +55,7 @@ curl $OPENAI_BASE_URL/chat/completions \\
             <span className="text-muted-foreground">=</span>
             <span className="text-success">"sk-anyflows-..."</span>
           </div>
-          <div className="mt-3 text-muted-foreground/75"># 2. 统一接口调用 Claude、GPT、DeepSeek</div>
+          <div className="mt-3 text-muted-foreground/75"># {t('landing.terminalUi.unifiedCall')}</div>
           <div>
             <span className="text-primary font-medium">curl </span>
             <span className="text-muted-foreground">$OPENAI_BASE_URL/chat/completions \</span>
@@ -101,11 +101,11 @@ curl $OPENAI_BASE_URL/chat/completions \\
       snippet: `export ANTHROPIC_BASE_URL="${baseUrl}"
 export ANTHROPIC_API_KEY="sk-anyflows-..."
 
-# 立即启动官方 Claude Code，无缝调度 Opus 与 Sonnet
+${t('landing.terminalUi.claudeStart')}
 claude`,
       rendered: (
         <>
-          <div className="text-muted-foreground/75"># 导出 Anthropic 环境变量，原生驱动 Claude Code CLI</div>
+          <div className="text-muted-foreground/75"># {t('landing.terminalUi.claudeEnv')}</div>
           <div>
             <span className="text-primary font-medium">export </span>
             <span className="text-foreground">ANTHROPIC_BASE_URL</span>
@@ -118,12 +118,12 @@ claude`,
             <span className="text-muted-foreground">=</span>
             <span className="text-success">"sk-anyflows-..."</span>
           </div>
-          <div className="mt-4 text-muted-foreground/75"># 启动 Claude Code CLI，直接使用 3.7 Sonnet / Opus 矩阵</div>
+          <div className="mt-4 text-muted-foreground/75"># {t('landing.terminalUi.claudeStart')}</div>
           <div>
             <span className="text-primary font-semibold">$ claude</span>
           </div>
           <div className="mt-2 text-xs text-muted-foreground/75">
-            &gt; Claude Code is ready. Connected to AnyFlows Relay.
+            &gt; {t('landing.terminalUi.claudeReady')}
           </div>
         </>
       ),
@@ -132,27 +132,27 @@ claude`,
       key: 'cursor',
       label: 'Cursor',
       badge: 'IDE',
-      snippet: `# Cursor Settings > Models:
-# 1. 开启 [Override OpenAI Base URL]
-# 2. Base URL 填入: ${openAiBaseUrl}
-# 3. API Key 填入: sk-anyflows-...
-# 4. 在 Model List 中添加 claude-opus-5-5 或 gpt-6.1-sol`,
+      snippet: `# ${t('landing.terminalUi.cursorSettings')}
+# ${t('landing.terminalUi.cursorEnable')}Override OpenAI Base URL
+# ${t('landing.terminalUi.cursorBaseUrl')}${openAiBaseUrl}
+# ${t('landing.terminalUi.cursorApiKey')}sk-anyflows-...
+# ${t('landing.terminalUi.cursorModel', { model: 'claude-opus-5-5' })}`,
       rendered: (
         <>
-          <div className="text-muted-foreground/75"># Cursor 设置 &gt; Models &gt; OpenAI API Key</div>
+          <div className="text-muted-foreground/75"># {t('landing.terminalUi.cursorSettings')}</div>
           <div className="mt-1">
-            <span className="text-info font-medium">1. 开启开关: </span>
+            <span className="text-info font-medium">{t('landing.terminalUi.cursorEnable')} </span>
             <span className="text-foreground">Override OpenAI Base URL</span>
           </div>
           <div>
-            <span className="text-info font-medium">2. Base URL: </span>
+            <span className="text-info font-medium">{t('landing.terminalUi.cursorBaseUrl')} </span>
             <span className="text-success font-semibold">{openAiBaseUrl}</span>
           </div>
           <div>
-            <span className="text-info font-medium">3. API Key:  </span>
+            <span className="text-info font-medium">{t('landing.terminalUi.cursorApiKey')} </span>
             <span className="text-success">sk-anyflows-****************</span>
           </div>
-          <div className="mt-3 text-muted-foreground/75"># 在 Model List 中直接填入模型名称：</div>
+          <div className="mt-3 text-muted-foreground/75"># {t('landing.terminalUi.cursorModelHint')}</div>
           <div className="flex flex-wrap gap-1.5 pt-1">
             <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-primary font-mono">claude-opus-5-5</span>
             <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-success font-mono">gpt-6.1-sol</span>
@@ -205,7 +205,7 @@ for chunk in response:
             <span className="text-muted-foreground">,</span>
           </div>
           <div><span className="text-foreground">)</span></div>
-          <div className="mt-2 text-muted-foreground/75"># 兼容官方 SDK，零代码改动接入</div>
+          <div className="mt-2 text-muted-foreground/75"># {t('landing.terminalUi.officialSdk')}</div>
           <div>
             <span className="text-foreground">response </span>
             <span className="text-muted-foreground">= </span>
@@ -274,7 +274,7 @@ const { textStream } = streamText({
             <span className="text-muted-foreground">,</span>
           </div>
           <div><span className="text-foreground">{`})`}</span></div>
-          <div className="mt-2 text-muted-foreground/75"># 原生接入 Vercel AI SDK / LangChain</div>
+          <div className="mt-2 text-muted-foreground/75"># {t('landing.terminalUi.vercelSdk')}</div>
           <div>
             <span className="text-primary font-medium">const </span>
             <span className="text-foreground">{`{ textStream } `}</span>
@@ -336,7 +336,7 @@ const { textStream } = streamText({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="rounded-full border border-[var(--hairline)] bg-surface-1 px-2.5 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">Example session</span>
+            <span className="rounded-full border border-[var(--hairline)] bg-surface-1 px-2.5 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">{t('landing.terminalUi.example')}</span>
           </div>
         </div>
 
@@ -398,13 +398,13 @@ const { textStream } = streamText({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] bg-surface-1/70 px-4 py-2.5 text-[0.6875rem] text-muted-foreground">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1 whitespace-nowrap text-foreground/80">
-              <span className="text-primary font-bold">✓</span> OpenAI / Anthropic 兼容
+              <span className="text-primary font-bold">✓</span> {t('landing.terminalUi.protocols')}
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap text-foreground/80">
-              <span className="text-success font-bold">✓</span> 毫秒级自动降级
+              <span className="text-success font-bold">✓</span> {t('landing.terminalUi.retry')}
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap text-foreground/80">
-              <span className="text-info font-bold">✓</span> 流式 SSE 透传
+              <span className="text-info font-bold">✓</span> {t('landing.terminalUi.streaming')}
             </span>
           </div>
           <span className="hidden sm:inline font-mono text-[0.625rem] text-muted-foreground/60">

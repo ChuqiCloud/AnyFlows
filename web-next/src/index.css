@@ -1080,6 +1080,14 @@
 .next-landing-route-destinations span { width: 1.35rem; height: 1.35rem; border-radius: 50%; }
 .next-landing-route-destinations span:nth-child(2) { border-color: var(--success); background: color-mix(in srgb, var(--success) 16%, var(--surface-1)); }
 
+/* 深色带：自身带 dark 类，变量取深色一组，不随页面主题变化 */
+.next-landing-band {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 0%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 70%),
+    var(--background);
+  color: var(--foreground);
+}
+
 .next-landing-cta {
   isolation: isolate;
   background: linear-gradient(125deg, color-mix(in srgb, var(--brand) 10%, var(--surface-1)), var(--surface-1) 55%, color-mix(in srgb, var(--success) 8%, var(--surface-1)));

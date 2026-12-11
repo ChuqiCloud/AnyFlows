@@ -9022,7 +9022,28 @@
       "copy": "Copy model {{model}}",
       "empty": "No models are currently listed.",
       "note": "A preview of the model catalog. See the catalog for current prices and availability.",
-      "example": "Configuration example"
+      "example": "Configuration example",
+      "sampleBadge": "Sample",
+      "sampleNote": "The models and prices below are samples that show the layout. See the model catalog for what is available now.",
+      "columnModel": "Model and architecture",
+      "columnGroup": "Recommended route group",
+      "columnInput": "Input price (1M)",
+      "columnOutput": "Output price (1M)",
+      "copied": "Copied",
+      "groups": {
+        "ultraReasoning": "Flagship reasoning",
+        "ultraGeneral": "Flagship general",
+        "primaryFast": "Primary, fast",
+        "reasoning": "Deep reasoning",
+        "lowLatency": "Low latency",
+        "costFirst": "Cost first"
+      }
+    },
+    "showcase": {
+      "eyebrow": "Product",
+      "heading": "The catalog and its prices on one screen",
+      "description": "Filter models by provider, billing mode and capability, with input, output and cache prices side by side. Sign in to see the prices for your current group.",
+      "caption": "The model catalog, sample data"
     },
     "testimonials": {
       "eyebrow": "USE CASES",
