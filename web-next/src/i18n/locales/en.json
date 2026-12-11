@@ -1500,6 +1500,8 @@
   },
   "channelModels": {
     "title": "Manage channel models",
+    "scope": "Channel level",
+    "description": "Decide which models this channel publishes, how public names map to upstream models, and which routing groups can use them. Channel limits apply to every Key under this channel; a single Key can only narrow them.",
     "summary": {
       "mapping_one": "{{count}} mapping",
       "mapping_other": "{{count}} mappings"
@@ -1846,6 +1848,7 @@
       "retry": "Try again",
       "add": "Add credential",
       "models": "Manage models",
+      "channelModels": "Channel model settings",
       "create": "Create credential",
       "save": "Save changes",
       "edit": "Edit credential",
