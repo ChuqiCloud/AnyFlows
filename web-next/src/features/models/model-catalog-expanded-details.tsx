@@ -1,5 +1,6 @@
 import { Chip } from '@heroui/react'
 import { useTranslation } from 'react-i18next'
+import { TicketReportLink } from '@/features/support-tickets/ticket-report-link'
 
 import type { ModelCatalogItem, ModelCatalogPricingScope } from '@/lib/api/generated/types.gen'
 import { formatContextWindow, formatExactContextWindow } from './model-context-window'
@@ -34,7 +35,10 @@ export function ModelCatalogExpandedDetails({ item, pricingScope }: ExpandedDeta
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
       <section aria-label={t('models.details.capabilities')}>
-        <h3 className="text-xs font-semibold">{t('models.details.capabilities')}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold">{t('models.details.capabilities')}</h3>
+          <TicketReportLink target={{ kind: 'model', model: item.model }} />
+        </div>
         <p className="mt-1 line-clamp-3 max-w-3xl break-words text-xs leading-5 text-muted-foreground">
           {item.description ?? t('models.values.descriptionUnknown')}
         </p>

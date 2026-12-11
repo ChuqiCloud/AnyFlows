@@ -14,6 +14,8 @@ export type NavKey =
   | 'accountVerificationReviews'
   | 'invitationSettings'
   | 'profile'
+  | 'supportTickets'
+  | 'adminSupportTickets'
   | 'users'
   | 'subscriptionManagement'
   | 'redemptionCodes'
@@ -42,13 +44,13 @@ export type NavKey =
 export type AdminSectionKey = 'operations' | 'gateway' | 'platform'
 
 export const userNavigationGroups = [
-  { key: 'workspace', items: ['models', 'playground', 'imagePlaza', 'videoTasks', 'usage', 'apiKeys', 'wallet', 'subscriptions', 'invitations', 'accountVerification', 'profile'] },
+  { key: 'workspace', items: ['models', 'playground', 'imagePlaza', 'videoTasks', 'usage', 'apiKeys', 'wallet', 'subscriptions', 'invitations', 'accountVerification', 'supportTickets', 'profile'] },
 ] as const satisfies ReadonlyArray<{ key: 'workspace'; items: readonly NavKey[] }>
 
-export const adminWorkspaceItems = ['overview', 'models', 'playground', 'imagePlaza', 'videoTasks', 'usage', 'apiKeys', 'wallet', 'subscriptions', 'invitations', 'accountVerification', 'profile'] as const satisfies readonly NavKey[]
+export const adminWorkspaceItems = ['overview', 'models', 'playground', 'imagePlaza', 'videoTasks', 'usage', 'apiKeys', 'wallet', 'subscriptions', 'invitations', 'accountVerification', 'supportTickets', 'profile'] as const satisfies readonly NavKey[]
 
 export const adminNavigationSections = [
-  { key: 'operations', items: ['subscriptionManagement', 'redemptionCodes', 'refunds', 'paymentSettings', 'billingSettings'] },
+  { key: 'operations', items: ['adminSupportTickets', 'subscriptionManagement', 'redemptionCodes', 'refunds', 'paymentSettings', 'billingSettings'] },
   { key: 'gateway', items: ['modelSettings', 'modelProviders', 'groupSettings', 'channels', 'clientProfiles', 'credentials', 'credentialProxies', 'routes'] },
   { key: 'platform', items: ['users', 'accountVerificationReviews', 'invitationSettings', 'siteSettings', 'about', 'siteNavigation', 'authenticationSettings', 'announcements', 'emailSettings', 'networkSettings', 'accountVerificationSettings', 'keys'] },
 ] as const satisfies ReadonlyArray<{ key: AdminSectionKey; items: readonly NavKey[] }>
@@ -78,6 +80,8 @@ export const activeKeyByView: Readonly<Record<string, NavKey>> = {
   subscriptions: 'subscriptions',
   invitations: 'invitations',
   profile: 'profile',
+  'support-tickets': 'supportTickets',
+  'admin-support-tickets': 'adminSupportTickets',
   users: 'users',
   'subscription-management': 'subscriptionManagement',
   'redemption-codes': 'redemptionCodes',

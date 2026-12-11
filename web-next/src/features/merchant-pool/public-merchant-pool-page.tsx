@@ -9,6 +9,7 @@ import { AnnouncementStrip } from '@/features/announcements/announcement-strip'
 import { usePublicSiteSettings } from '@/features/site-settings/site-settings-api'
 import { getManagementSessionToken } from '@/lib/api/session-token'
 import { resolveLoginPath } from '@/shared/auth/kernel'
+import { TicketReportLink } from '@/features/support-tickets/ticket-report-link'
 import { MerchantPriceBreakdown } from './merchant-catalog-card'
 import { MerchantModelOffersTable } from './merchant-secondary-tables'
 import { MerchantModelProviderBadge, MerchantModelProviderFilter, parseMerchantProviders, serializeMerchantProviders } from './merchant-model-provider'
@@ -167,12 +168,15 @@ function PublicServiceDetail({ poolId, serviceId }: { poolId?: number; serviceId
               <h1 className="mt-1 break-all text-xl font-semibold">{service.name}</h1>
               {service.description && <p className="mt-2 break-words text-sm text-muted-foreground">{service.description}</p>}
             </div>
-            {actionPath && <Link className={actionStyle} to={actionPath}>
-              {t('merchantPool.openInConsole')}<ArrowUpRight className="size-4" aria-hidden="true" />
-            </Link>}
+            <div className="flex flex-wrap items-center gap-2">
+              <TicketReportLink target={{ kind: 'merchant_service', pool_id: service.pool_id, service_id: service.id }} />
+              {actionPath && <Link className={actionStyle} to={actionPath}>
+                {t('merchantPool.openInConsole')}<ArrowUpRight className="size-4" aria-hidden="true" />
+              </Link>}
+            </div>
           </header>
           <p className="text-xs text-muted-foreground">{t('merchantPool.quoteUnit')}</p>
-          <MerchantModelOffersTable models={service.models} />
+          <MerchantModelOffersTable models={service.models} reportTarget={{ pool_id: service.pool_id, service_id: service.id }} />
         </>}
     </div>
   )

@@ -41,6 +41,8 @@ export type AppView =
   | 'share'
   | 'subscription-management'
   | 'subscriptions'
+  | 'support-tickets'
+  | 'admin-support-tickets'
   | 'tokens'
   | 'usage-logs'
   | 'users'
@@ -88,6 +90,8 @@ function profileSectionQuery(hash: string): AppRoute['profileSection'] {
 /** 解析临时 hash 路由，并严格限制公开分享令牌的可接受格式。 */
 export function routeFromHash(hash: string): AppRoute {
   const extensionPath = hash.slice(1).split('?')[0]
+  if (extensionPath === '/console/support-tickets') return { view: 'support-tickets' }
+  if (extensionPath === '/console/admin-support-tickets') return { view: 'admin-support-tickets' }
   if (/^\/console\/extensions\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(extensionPath)) return { view: 'extension', extensionPath }
   if (hash.startsWith(shareRoutePrefix)) {
     const token = hash.slice(shareRoutePrefix.length)
