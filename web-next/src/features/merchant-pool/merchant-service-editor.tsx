@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Checkbox, Drawer, DrawerBody, DrawerContent, DrawerHeader, Input, Textarea } from '@heroui/react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Boxes, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/lib/api'
 import { MerchantQuotePreview } from './merchant-quote-preview'
+import { MerchantModelBatchPicker } from './merchant-model-batch-picker'
 import { MerchantModelPicker } from './merchant-model-picker'
 import { merchantPoolErrorCode } from './merchant-pool-error'
 import { useMerchantAction, useMerchantQuote } from './merchant-pool-api'
@@ -29,6 +30,7 @@ export function MerchantServiceEditor({ service, pools, onClose }: { service?: M
   const [timeout, setTimeout] = useState(String(revision?.timeout_secs ?? 120))
   const [models, setModels] = useState<MerchantModelDraft[]>(() => revision?.models.map((model) => ({ rowId: crypto.randomUUID(), model: model.model, upstream: model.upstream_model, ratio: model.ratio_micros === null ? '' : poolRatio(model.ratio_micros), context: model.context_window === null ? '' : String(model.context_window), maxOutput: model.max_output_tokens === null ? '' : String(model.max_output_tokens), streaming: model.supports_streaming, tools: model.supports_tools, vision: model.supports_vision, pricingMode: model.pricing?.mode ?? 'platform', inputPrice: model.pricing?.input ?? '', outputPrice: model.pricing?.output ?? '', cacheReadPrice: model.pricing?.cache_read ?? '', cacheWrite5mPrice: model.pricing?.cache_write_5m ?? '', cacheWrite1hPrice: model.pricing?.cache_write_1h ?? '', requestPrice: model.pricing?.request_price ?? '', expression: model.pricing?.expression ?? '' })) ?? [blankModel()])
   const [errors, setErrors] = useState<MerchantServiceErrors>({})
+  const [batchOpen, setBatchOpen] = useState(false)
   const [connectionOptionsOpen, setConnectionOptionsOpen] = useState(Boolean(revision && (revision.default_ratio_micros !== 1_000_000 || revision.concurrency !== null || revision.timeout_secs !== 120)))
   const [expandedModels, setExpandedModels] = useState(() => models.filter((model) => model.ratio || model.context || model.maxOutput || model.tools || model.vision || model.pricingMode !== 'platform' || (merchantTextProtocol(protocol) && !model.streaming)).map((model) => model.rowId))
   const action = useMerchantAction<MerchantOwnedService>()
@@ -50,6 +52,16 @@ export function MerchantServiceEditor({ service, pools, onClose }: { service?: M
   }
   const selectModel = (rowId: string, value: string) => {
     setModels((current) => current.map((model) => model.rowId === rowId ? { ...model, model: value, upstream: model.upstream.trim() === model.model.trim() ? value : model.upstream } : model))
+    clearFeedback()
+  }
+  const addBatchModels = (names: string[]) => {
+    setModels((current) => {
+      const blankIndex = current.findIndex((model) => !model.model.trim() && !model.upstream.trim())
+      const additions = names.map((name) => ({ ...blankModel(), model: name, upstream: name }))
+      if (blankIndex === -1) return [...current, ...additions]
+      return [...current.slice(0, blankIndex), ...additions, ...current.slice(blankIndex + 1)]
+    })
+    setBatchOpen(false)
     clearFeedback()
   }
   const showValidationErrors = (nextErrors: MerchantServiceErrors = {}) => {
@@ -116,18 +128,24 @@ export function MerchantServiceEditor({ service, pools, onClose }: { service?: M
         <section className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-sm font-semibold">{t('merchantPool.models')}</h3>
-            <Button size="sm" variant="flat" isDisabled={models.length >= MAX_MERCHANT_MODELS} onPress={() => { setModels((current) => [...current, blankModel()]); clearFeedback() }}><Plus className="size-3.5" />{t('merchantPool.addModel')}</Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="bordered" isDisabled={models.length >= MAX_MERCHANT_MODELS} onPress={() => setBatchOpen(true)}><Boxes className="size-3.5" />{t('merchantPool.batchPicker.open')}</Button>
+              <Button size="sm" variant="flat" isDisabled={models.length >= MAX_MERCHANT_MODELS} onPress={() => { setModels((current) => [...current, blankModel()]); clearFeedback() }}><Plus className="size-3.5" />{t('merchantPool.addModel')}</Button>
+            </div>
           </div>
           {errors.models ? <PoolError message={errorText('models')} /> : null}
           <p className="text-xs leading-5 text-muted-foreground">{t('merchantPool.modelsHint')}</p>
           {models.map((model) => {
             const field = (name: string) => merchantModelField(model.rowId, name)
+            const trimmedName = model.model.trim()
+            const duplicated = trimmedName !== '' && models.filter((item) => item.model.trim() === trimmedName).length > 1
             return <article key={model.rowId} className="grid gap-3 rounded-lg border border-[var(--hairline)] p-3">
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 <PoolField label={t('merchantPool.canonicalModel')}><Input size="sm" aria-label={t('merchantPool.canonicalModel')} value={model.model} onValueChange={(value) => selectModel(model.rowId, value)} placeholder={t('merchantPool.modelPicker.modelPlaceholder')} {...inputError(field('model'))} /></PoolField>
                 <PoolField label={t('merchantPool.upstreamModel')}><Input size="sm" aria-label={t('merchantPool.upstreamModel')} value={model.upstream} onValueChange={(value) => updateModel(model.rowId, { upstream: value })} placeholder={model.model || t('merchantPool.modelPicker.sameName')} {...inputError(field('upstream'))} /></PoolField>
                 <Button className="self-end" isIconOnly size="sm" variant="light" aria-label={t('merchantPool.removeModel')} isDisabled={models.length === 1} onPress={() => { setModels((current) => current.filter((item) => item.rowId !== model.rowId)); clearFeedback() }}><Trash2 className="size-3.5" /></Button>
               </div>
+              {duplicated ? <p className="text-[11px] leading-5 text-danger">{t('merchantPool.validation.duplicateModel')}</p> : null}
               <MerchantModelPicker value={model.model} excludedModels={models.filter((item) => item.rowId !== model.rowId).map((item) => item.model.trim())} disabled={action.isPending || quote.isPending} onSelect={(value) => selectModel(model.rowId, value)} />
               <p className="text-[11px] leading-5 text-muted-foreground">{t('merchantPool.upstreamModelHint')}</p>
               <details open={expandedModels.includes(model.rowId)} onToggle={(event) => { const open = event.currentTarget.open; setExpandedModels((current) => open ? current.includes(model.rowId) ? current : [...current, model.rowId] : current.includes(model.rowId) ? current.filter((rowId) => rowId !== model.rowId) : current) }}>
@@ -155,6 +173,7 @@ export function MerchantServiceEditor({ service, pools, onClose }: { service?: M
             </article>
           })}
         </section>
+        {batchOpen ? <MerchantModelBatchPicker excludedModels={models.map((model) => model.model.trim()).filter(Boolean)} capacity={MAX_MERCHANT_MODELS - models.filter((model) => model.model.trim()).length} onAdd={addBatchModels} onClose={() => setBatchOpen(false)} /> : null}
         <Button size="sm" variant="bordered" className="justify-self-start" isLoading={quote.isPending} isDisabled={action.isPending} onPress={() => void previewQuote()}>{t('merchantPool.previewPrices')}</Button>
         {quote.isError ? <PoolError message={t(merchantPoolErrorCode(quote.error) === 'merchant_pool_model_price_unavailable' ? 'merchantPool.validation.modelPriceUnavailable' : quote.error instanceof ApiError && quote.error.status === 400 ? 'merchantPool.validation.quoteUnavailable' : 'merchantPool.quoteError')} /> : null}
         {quote.data && quotedFingerprint === quoteFingerprint ? <MerchantQuotePreview quote={quote.data} /> : null}
