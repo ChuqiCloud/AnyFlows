@@ -1,6 +1,6 @@
 export const emailTemplateKinds = [
   'registration', 'email_binding', 'password_reset',
-  'balance_alert', 'subscription_balance_alert', 'smtp_test',
+  'balance_alert', 'subscription_balance_alert', 'merchant_review', 'smtp_test',
 ] as const
 
 export type EmailTemplateKind = (typeof emailTemplateKinds)[number]
@@ -14,6 +14,10 @@ const kindValues = {
   subscription_balance_alert: {
     site_name: 'AnyFlows', username: 'demo-user', plan_name: 'Pro', remaining: '5000',
     quota: '50000', threshold_percent: '10', window_end: '2026-12-01 00:00 UTC',
+  },
+  merchant_review: {
+    review_type: '服务上架', merchant_name: 'Demo Merchant', service_name: 'Demo API', model_count: '3',
+    review_url: 'https://example.com/console/system-settings/merchant-pool?tab=services',
   },
   smtp_test: {},
 } satisfies Record<EmailTemplateKind, Record<string, string>>

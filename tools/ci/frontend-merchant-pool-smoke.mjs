@@ -943,6 +943,15 @@ try {
   await dialog.waitFor({ state: 'hidden' })
   await adminMerchantsTable.waitFor({ state: 'hidden' })
   assert.deepEqual(merchantDeleteRequests, [6, 6])
+  for (const [tab, endpoint] of [['merchants', '/api/admin/merchants'], ['services', '/api/admin/merchant-services']]) {
+    await page.goto(`${origin}/.merchant-pool-smoke.html?tab=${tab}`)
+    const pendingReviews = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === endpoint && url.searchParams.get('status') === 'pending'
+    })
+    await page.getByRole('button', { name: 'admin', exact: true }).click()
+    assert.ok((await pendingReviews).ok())
+  }
   assert.deepEqual(errors, [])
   console.log('Merchant pool browser regression passed')
 } catch (error) {

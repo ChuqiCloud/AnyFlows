@@ -377,7 +377,7 @@ pub struct EmailDeliveryRequest {
 }
 
 impl EmailDeliveryRequest {
-    fn from_record(
+    pub(super) fn from_record(
         record: &EmailSettingsRecord,
         cipher: &SystemSecretCipher,
         recipient: String,

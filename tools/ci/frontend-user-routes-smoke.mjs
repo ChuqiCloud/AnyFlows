@@ -144,7 +144,8 @@ try {
     }
     await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'not_found' }) })
   })
-  await page.goto(`${origin}/.user-routes-smoke.html`)
+  // A fresh runner scans and bundles the dev dependencies on the first page load.
+  await page.goto(`${origin}/.user-routes-smoke.html`, { timeout: 180000 })
   // HeroUI includes the selected value before the field label in the accessible name.
   const selectTrigger = name => page.getByRole('button', { name }).or(page.getByRole('combobox', { name })).filter({ visible: true })
   await page.getByRole('heading', { name: label('userRoutes.title'), exact: true }).waitFor()

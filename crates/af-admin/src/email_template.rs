@@ -16,16 +16,18 @@ pub(super) enum EmailTemplateKind {
     PasswordReset,
     BalanceAlert,
     SubscriptionBalanceAlert,
+    MerchantReview,
 }
 
 impl EmailTemplateKind {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::SmtpTest,
         Self::Registration,
         Self::EmailBinding,
         Self::PasswordReset,
         Self::BalanceAlert,
         Self::SubscriptionBalanceAlert,
+        Self::MerchantReview,
     ];
 
     pub(super) const fn key(self) -> &'static str {
@@ -36,6 +38,7 @@ impl EmailTemplateKind {
             Self::PasswordReset => "password_reset",
             Self::BalanceAlert => "balance_alert",
             Self::SubscriptionBalanceAlert => "subscription_balance_alert",
+            Self::MerchantReview => "merchant_review",
         }
     }
 
@@ -53,6 +56,13 @@ impl EmailTemplateKind {
                 "quota",
                 "threshold_percent",
                 "window_end",
+            ],
+            Self::MerchantReview => &[
+                "review_type",
+                "merchant_name",
+                "service_name",
+                "model_count",
+                "review_url",
             ],
         }
     }
@@ -189,6 +199,12 @@ mod tests {
             ("balance_alert", "<p>{{reset_url}}</p>", false),
             ("smtp_test", "<p>{{body</p>", false),
             ("other", "", false),
+            (
+                "merchant_review",
+                "<a href=\"{{review_url}}\">{{merchant_name}}</a>",
+                true,
+            ),
+            ("merchant_review", "<p>{{code}}</p>", false),
             ("registration", "  ", true),
         ] {
             let mut templates = BTreeMap::from([(kind.to_owned(), source.to_owned())]);

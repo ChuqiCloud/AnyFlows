@@ -5052,6 +5052,7 @@
       "kind": "Email type",
       "html": "HTML body",
       "hint": "Select a variable to insert it at the cursor. Save an empty body to restore the default email for this type.",
+      "merchantReviewHint": "Merchant applications and service listing requests notify active administrators who have an email address on file.",
       "variables": "Available variables",
       "useExample": "Load example template",
       "restore": "Restore default body",
@@ -5062,6 +5063,7 @@
         "password_reset": "Password reset",
         "balance_alert": "Low balance alert",
         "subscription_balance_alert": "Subscription quota alert",
+        "merchant_review": "Merchant review request",
         "smtp_test": "SMTP test"
       },
       "samples": {
@@ -5070,6 +5072,7 @@
         "password_reset": "Open this link within {{expires_minutes}} minutes to reset your {{site_name}} password.\n{{reset_url}}",
         "balance_alert": "Hi {{username}}, your balance of {{balance}} is below the threshold of {{threshold}}.",
         "subscription_balance_alert": "Hi {{username}}, your {{plan_name}} plan has {{remaining}} of {{quota}} left, at or below the {{threshold_percent}}% threshold. The window ends at {{window_end}}.",
+        "merchant_review": "{{merchant_name}} requested to list {{service_name}} with {{model_count}} models. Open the merchant pool admin page to review it.\n{{review_url}}",
         "smtp_test": "If you received this email, your SMTP configuration is working."
       },
       "errors": {

@@ -1,5 +1,7 @@
 //! Merchant-only commands use session ownership; administrator channels are never exposed.
-use crate::{SessionPrincipal, SessionRole};
+use crate::{
+    MerchantReviewEmail, SessionPrincipal, SessionRole, merchant_review_email::MerchantReviewNotice,
+};
 use af_account::{CredentialDecryptor, CredentialEncryptor, PlainCredentialSecret};
 use af_db::MerchantPoolRepository;
 use af_domain::{
@@ -181,6 +183,7 @@ pub struct DatabaseMerchantPoolService {
     encryptor: CredentialEncryptor,
     decryptor: CredentialDecryptor,
     blocked_hosts: Vec<String>,
+    review_email: Option<MerchantReviewEmail>,
 }
 
 impl DatabaseMerchantPoolService {
@@ -195,7 +198,13 @@ impl DatabaseMerchantPoolService {
             encryptor,
             decryptor,
             blocked_hosts: Vec::new(),
+            review_email: None,
         }
+    }
+    #[must_use]
+    pub fn with_review_email(mut self, review_email: MerchantReviewEmail) -> Self {
+        self.review_email = Some(review_email);
+        self
     }
     #[must_use]
     pub fn with_blocked_hosts(mut self, hosts: Vec<String>) -> Self {
@@ -336,7 +345,18 @@ impl MerchantPoolService for DatabaseMerchantPoolService {
         p: SessionPrincipal,
         write: MerchantApplication,
     ) -> MerchantFuture<'_, MerchantProfile> {
-        Box::pin(async move { self.repository.apply(p.user_id(), write).await })
+        Box::pin(async move {
+            let profile = self.repository.apply(p.user_id(), write).await?;
+            if let Some(mail) = &self.review_email {
+                mail.notify(
+                    self.repository.clone(),
+                    MerchantReviewNotice::Application {
+                        merchant_name: profile.name.clone(),
+                    },
+                );
+            }
+            Ok(profile)
+        })
     }
     fn available_pools(
         &self,
@@ -421,7 +441,20 @@ impl MerchantPoolService for DatabaseMerchantPoolService {
         p: SessionPrincipal,
         id: i64,
     ) -> MerchantFuture<'_, MerchantOwnedService> {
-        Box::pin(async move { self.repository.submit_service(p.user_id(), id).await })
+        Box::pin(async move {
+            let service = self.repository.submit_service(p.user_id(), id).await?;
+            if let (Some(mail), Some(draft)) = (&self.review_email, &service.draft) {
+                mail.notify(
+                    self.repository.clone(),
+                    MerchantReviewNotice::Service {
+                        merchant_id: service.merchant_id,
+                        service_name: draft.name.clone(),
+                        model_count: draft.models.len(),
+                    },
+                );
+            }
+            Ok(service)
+        })
     }
     fn pause_service(
         &self,
