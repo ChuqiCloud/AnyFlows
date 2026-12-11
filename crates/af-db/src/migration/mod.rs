@@ -156,6 +156,7 @@ mod m20261122_000192_plugin_storage_binary_key_collation;
 mod m20261127_000193_add_merchant_service_listing;
 mod m20261129_000194_add_usage_log_applied_ratios;
 mod m20261211_000195_add_admin_email_preference;
+mod m20261211_000196_create_support_tickets;
 mod schema;
 
 #[cfg(test)]
@@ -585,6 +586,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261127_000193_add_merchant_service_listing::Migration),
             Box::new(m20261129_000194_add_usage_log_applied_ratios::Migration),
             Box::new(m20261211_000195_add_admin_email_preference::Migration),
+            Box::new(m20261211_000196_create_support_tickets::Migration),
         ]
     }
 }

@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Flag } from 'lucide-react'
 import type { ModelCatalogItem, ModelCatalogPricingScope } from '@/lib/api/generated/types.gen'
 import { formatContextWindow, formatExactContextWindow } from './model-context-window'
 import { ModelPriceValue } from './model-price-value'
@@ -67,6 +69,11 @@ export function ModelCatalogExpandedDetails({ item, pricingScope }: ExpandedDeta
                 : 'models.values.protocolsPublicUnknown')}
           </DetailGroup>
         </dl>
+        <Button asChild variant="ghost" size="sm" className="mt-3">
+          <a href={`#/console/support-tickets?${new URLSearchParams({ new: 'report', model: item.model })}`}>
+            <Flag aria-hidden="true" />{t('supportTickets.reportModel')}
+          </a>
+        </Button>
       </section>
 
       <section className="border-t border-[var(--hairline)] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5" aria-label={t('models.details.pricing')}>

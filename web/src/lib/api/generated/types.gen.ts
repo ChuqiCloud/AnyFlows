@@ -3546,6 +3546,69 @@ export type SubscriptionPaymentResponse = {
     redirect_url: string | null;
 };
 export type SubscriptionPlanStatus = 'active' | 'disabled';
+export type SupportTicketAuthorRole = 'user' | 'admin';
+export type SupportTicketCreateRequest = {
+    kind: SupportTicketKind;
+    subject: string;
+    message: string;
+    target?: null | SupportTicketTargetRequest;
+};
+export type SupportTicketDetailResponse = {
+    ticket: SupportTicketResponse;
+    messages: Array<SupportTicketMessageResponse>;
+    next_after_id?: number | null;
+};
+export type SupportTicketErrorBody = {
+    code: string;
+};
+export type SupportTicketKind = 'support' | 'report';
+export type SupportTicketListResponse = {
+    items: Array<SupportTicketResponse>;
+    next_before_id?: number | null;
+};
+export type SupportTicketMessageResponse = {
+    id: number;
+    author_role: SupportTicketAuthorRole;
+    message: string;
+    created_at: number;
+};
+export type SupportTicketReplyRequest = {
+    message: string;
+};
+export type SupportTicketResponse = {
+    id: number;
+    user_id: number;
+    kind: SupportTicketKind;
+    status: SupportTicketStatus;
+    subject: string;
+    target?: null | SupportTicketTargetResponse;
+    created_at: number;
+    updated_at: number;
+};
+export type SupportTicketStatus = 'open' | 'closed';
+export type SupportTicketStatusRequest = {
+    status: SupportTicketStatus;
+};
+export type SupportTicketTargetRequest = {
+    pool_id: number;
+    service_id: number;
+    model?: string | null;
+    kind: 'merchant_service';
+} | {
+    model: string;
+    kind: 'model';
+};
+export type SupportTicketTargetResponse = {
+    pool_id: number;
+    service_id: number;
+    model?: string | null;
+    label: string;
+    kind: 'merchant_service';
+} | {
+    model: string;
+    label: string;
+    kind: 'model';
+};
 export type UpstreamModelPolicy = {
     disabled_models: Array<string>;
     mode: 'inherit' | 'allowlist' | 'denylist';
@@ -7158,6 +7221,188 @@ export type GetPublicMerchantPoolServiceResponses = {
     200: PublicMerchantService;
 };
 export type GetPublicMerchantPoolServiceResponse = GetPublicMerchantPoolServiceResponses[keyof GetPublicMerchantPoolServiceResponses];
+export type ListUserSupportTicketsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: SupportTicketStatus;
+        before_id?: number;
+        limit?: number;
+    };
+    url: '/api/account/support-tickets';
+};
+export type ListUserSupportTicketsErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    500: SupportTicketErrorBody;
+};
+export type ListUserSupportTicketsError = ListUserSupportTicketsErrors[keyof ListUserSupportTicketsErrors];
+export type ListUserSupportTicketsResponses = {
+    200: SupportTicketListResponse;
+};
+export type ListUserSupportTicketsResponse = ListUserSupportTicketsResponses[keyof ListUserSupportTicketsResponses];
+export type CreateUserSupportTicketData = {
+    body: SupportTicketCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/account/support-tickets';
+};
+export type CreateUserSupportTicketErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    500: SupportTicketErrorBody;
+};
+export type CreateUserSupportTicketError = CreateUserSupportTicketErrors[keyof CreateUserSupportTicketErrors];
+export type CreateUserSupportTicketResponses = {
+    201: SupportTicketDetailResponse;
+};
+export type CreateUserSupportTicketResponse = CreateUserSupportTicketResponses[keyof CreateUserSupportTicketResponses];
+export type GetUserSupportTicketData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: {
+        after_id?: number;
+        limit?: number;
+    };
+    url: '/api/account/support-tickets/{id}';
+};
+export type GetUserSupportTicketErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    404: SupportTicketErrorBody;
+    500: SupportTicketErrorBody;
+};
+export type GetUserSupportTicketError = GetUserSupportTicketErrors[keyof GetUserSupportTicketErrors];
+export type GetUserSupportTicketResponses = {
+    200: SupportTicketDetailResponse;
+};
+export type GetUserSupportTicketResponse = GetUserSupportTicketResponses[keyof GetUserSupportTicketResponses];
+export type ReplyUserSupportTicketData = {
+    body: SupportTicketReplyRequest;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/account/support-tickets/{id}/replies';
+};
+export type ReplyUserSupportTicketErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    404: SupportTicketErrorBody;
+    409: SupportTicketErrorBody;
+    500: SupportTicketErrorBody;
+};
+export type ReplyUserSupportTicketError = ReplyUserSupportTicketErrors[keyof ReplyUserSupportTicketErrors];
+export type ReplyUserSupportTicketResponses = {
+    200: SupportTicketMessageResponse;
+};
+export type ReplyUserSupportTicketResponse = ReplyUserSupportTicketResponses[keyof ReplyUserSupportTicketResponses];
+export type SetUserSupportTicketStatusData = {
+    body: SupportTicketStatusRequest;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/account/support-tickets/{id}/status';
+};
+export type SetUserSupportTicketStatusErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    404: SupportTicketErrorBody;
+    500: SupportTicketErrorBody;
+};
+export type SetUserSupportTicketStatusError = SetUserSupportTicketStatusErrors[keyof SetUserSupportTicketStatusErrors];
+export type SetUserSupportTicketStatusResponses = {
+    200: SupportTicketResponse;
+};
+export type SetUserSupportTicketStatusResponse = SetUserSupportTicketStatusResponses[keyof SetUserSupportTicketStatusResponses];
+export type ListAdminSupportTicketsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: SupportTicketStatus;
+        before_id?: number;
+        limit?: number;
+    };
+    url: '/api/admin/support-tickets';
+};
+export type ListAdminSupportTicketsErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    403: ManagementError;
+    500: SupportTicketErrorBody;
+};
+export type ListAdminSupportTicketsError = ListAdminSupportTicketsErrors[keyof ListAdminSupportTicketsErrors];
+export type ListAdminSupportTicketsResponses = {
+    200: SupportTicketListResponse;
+};
+export type ListAdminSupportTicketsResponse = ListAdminSupportTicketsResponses[keyof ListAdminSupportTicketsResponses];
+export type GetAdminSupportTicketData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: {
+        after_id?: number;
+        limit?: number;
+    };
+    url: '/api/admin/support-tickets/{id}';
+};
+export type GetAdminSupportTicketErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    403: ManagementError;
+    404: SupportTicketErrorBody;
+    500: SupportTicketErrorBody;
+};
+export type GetAdminSupportTicketError = GetAdminSupportTicketErrors[keyof GetAdminSupportTicketErrors];
+export type GetAdminSupportTicketResponses = {
+    200: SupportTicketDetailResponse;
+};
+export type GetAdminSupportTicketResponse = GetAdminSupportTicketResponses[keyof GetAdminSupportTicketResponses];
+export type ReplyAdminSupportTicketData = {
+    body: SupportTicketReplyRequest;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/admin/support-tickets/{id}/replies';
+};
+export type ReplyAdminSupportTicketErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    403: ManagementError;
+    404: SupportTicketErrorBody;
+    409: SupportTicketErrorBody;
+    500: SupportTicketErrorBody;
+};
+export type ReplyAdminSupportTicketError = ReplyAdminSupportTicketErrors[keyof ReplyAdminSupportTicketErrors];
+export type ReplyAdminSupportTicketResponses = {
+    200: SupportTicketMessageResponse;
+};
+export type ReplyAdminSupportTicketResponse = ReplyAdminSupportTicketResponses[keyof ReplyAdminSupportTicketResponses];
+export type SetAdminSupportTicketStatusData = {
+    body: SupportTicketStatusRequest;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/admin/support-tickets/{id}/status';
+};
+export type SetAdminSupportTicketStatusErrors = {
+    400: SupportTicketErrorBody;
+    401: ManagementError;
+    403: ManagementError;
+    404: SupportTicketErrorBody;
+    500: SupportTicketErrorBody;
+};
+export type SetAdminSupportTicketStatusError = SetAdminSupportTicketStatusErrors[keyof SetAdminSupportTicketStatusErrors];
+export type SetAdminSupportTicketStatusResponses = {
+    200: SupportTicketResponse;
+};
+export type SetAdminSupportTicketStatusResponse = SetAdminSupportTicketStatusResponses[keyof SetAdminSupportTicketStatusResponses];
 export type GetAdminCredentialModelPolicyData = {
     body?: never;
     path: {

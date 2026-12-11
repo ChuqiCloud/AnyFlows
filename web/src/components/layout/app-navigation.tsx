@@ -103,6 +103,8 @@ const navItems = {
   subscriptions: { key: 'subscriptions', icon: CalendarRange, href: '#/console/subscriptions' },
   invitations: { key: 'invitations', icon: TicketCheck, href: '#/console/invitations' },
   profile: { key: 'profile', icon: UserRound, href: '#/console/profile' },
+  supportTickets: { key: 'supportTickets', icon: Headphones, href: '#/console/support-tickets' },
+  adminSupportTickets: { key: 'adminSupportTickets', icon: TicketCheck, href: '#/console/admin-support-tickets' },
   users: { key: 'users', icon: UsersRound, href: '#/console/users' },
   subscriptionManagement: { key: 'subscriptionManagement', icon: ListChecks, href: '#/console/subscription-management' },
   redemptionCodes: { key: 'redemptionCodes', icon: Ticket, href: '#/console/redemption-codes' },

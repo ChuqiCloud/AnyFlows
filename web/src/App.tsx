@@ -41,6 +41,7 @@ import { PlaygroundPage } from '@/features/playground/playground-page'
 import { ImagePlazaPage } from '@/features/image-plaza/image-plaza-page'
 import { PublicPlaygroundSharePage } from '@/features/playground/public-playground-share-page'
 import { ProfilePage } from '@/features/profile/profile-page'
+import { SupportTicketsPage } from '@/features/support-tickets/support-tickets-page'
 import { RegistrationPage } from '@/features/registration/registration-page'
 import { RedemptionPage } from '@/features/redemptions/redemption-page'
 import { RefundPage } from '@/features/refunds/refund-page'
@@ -137,7 +138,9 @@ function ManagementEntry({
   }
 
   const extensionRoute = extensionPath ? findConsoleExtensionRoute(extensionPath) : undefined
-  const titleKey = extensionRoute?.titleKey ?? (view === 'channels'
+  const titleKey = extensionRoute?.titleKey ?? (view === 'support-tickets' || view === 'admin-support-tickets'
+    ? view === 'support-tickets' ? 'nav.supportTickets' : 'nav.adminSupportTickets'
+    : view === 'channels'
     ? 'channels.title'
     : view === 'channel-models'
       ? 'channels.models.title'
@@ -298,6 +301,7 @@ function ManagementEntry({
                           ? <DebugTracePage />
                         : <DashboardPage />
 
+  const requiresTicketPage = view === 'support-tickets' || view === 'admin-support-tickets'
   const requireAdmin = extensionRoute ? extensionRoute.access === 'admin' : view !== 'api-keys'
     && view !== 'wallet'
     && view !== 'subscriptions'
@@ -309,6 +313,7 @@ function ManagementEntry({
     && view !== 'usage-logs'
     && view !== 'account-verification'
     && view !== 'profile'
+    && view !== 'support-tickets'
 
   return (
     <SessionBoundary
@@ -318,7 +323,9 @@ function ManagementEntry({
     >
       {(session) => (
           <AppShell title={t(titleKey)} currentUser={session.user} onLogout={onLogout}>
-            {content(session.user.role === 'admin')}
+            {requiresTicketPage
+              ? <SupportTicketsPage key={window.location.hash} admin={view === 'admin-support-tickets'} />
+              : content(session.user.role === 'admin')}
           </AppShell>
       )}
     </SessionBoundary>
@@ -331,13 +338,17 @@ export default function App() {
   const { view } = route
 
   const openLogin = useCallback((reason: 'required' | 'sessionExpired' | 'setupComplete') => {
+    const hash = window.location.hash
+    if (routeFromHash(hash).view === 'support-tickets') sessionStorage.setItem('support-ticket-return', hash)
     setLoginNotice(reason === 'required' ? undefined : reason)
     navigate('#/login')
   }, [navigate])
 
   const openConsole = useCallback(() => {
     setLoginNotice(undefined)
-    navigate('#/console')
+    const returnHash = sessionStorage.getItem('support-ticket-return')
+    sessionStorage.removeItem('support-ticket-return')
+    navigate(returnHash && routeFromHash(returnHash).view === 'support-tickets' ? returnHash : '#/console')
   }, [navigate])
 
   const openUserHome = useCallback(() => {

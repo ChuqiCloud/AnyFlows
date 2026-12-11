@@ -3271,6 +3271,13 @@ impl Bootstrap<Supervised> {
                 Arc::clone(&plugin_lifecycle_service),
             ));
         let router = router
+            .merge(af_http::build_support_ticket_router(
+                af_db::support_tickets::SupportTicketRepository::new(
+                    self.stage.infrastructure.infrastructure.database.clone(),
+                    Duration::from_secs(self.config.auth().lookup_timeout_secs()),
+                ),
+                Arc::clone(&self.stage.infrastructure.session_authenticator),
+            ))
             .merge(af_http::build_merchant_service_policy_router(
                 Arc::new(af_admin::DatabaseMerchantServicePolicy::new(
                     merchant_repository.clone(),

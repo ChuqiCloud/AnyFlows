@@ -511,6 +511,16 @@ fn is_session_only(path: &str) -> bool {
 fn user_scopes(method: &str, path: &str) -> &'static [&'static str] {
     let read = method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD");
     match path {
+        "/api/account/support-tickets"
+        | "/api/account/support-tickets/{id}"
+        | "/api/account/support-tickets/{id}/replies"
+        | "/api/account/support-tickets/{id}/status" => {
+            if read {
+                &["support_tickets:read"]
+            } else {
+                &["support_tickets:write"]
+            }
+        }
         "/api/merchant/plugin-reviewers" => &["merchant_plugins:read"],
         "/api/merchant/services/{id}/plugin-review" => &["merchant_plugins:execute"],
         "/api/account/external-connectors"
@@ -715,6 +725,8 @@ fn scope_label(scope: &str) -> &str {
         "usage:read" => "读取本人用量与审计",
         "billing:read" => "读取本人账单",
         "billing:write" => "管理本人充值与兑换",
+        "support_tickets:read" => "读取本人工单",
+        "support_tickets:write" => "提交和回复本人工单",
         "merchant:read" => "读取本人商户服务",
         "merchant:write" => "管理本人商户服务",
         "merchant_plugins:read" => "读取可用的商户检查插件",

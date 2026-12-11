@@ -21,6 +21,7 @@ pub type DatabaseTimestamp = sea_orm::entity::prelude::TimeDateTimeWithTimeZone;
 
 mod ability_write;
 mod merchant_pool;
+pub mod support_tickets;
 pub use merchant_pool::{MerchantCredentialMaterial, MerchantPoolRepository};
 pub use merchant_pool::{MerchantServiceWatch, MerchantServiceWatchPage};
 #[cfg(test)]

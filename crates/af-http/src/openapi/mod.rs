@@ -125,6 +125,7 @@ pub(crate) fn raw_openapi_document() -> OpenApi {
     document.merge(user_topups::document());
     document.merge(invitations::document());
     document.merge(merchant_pool::document());
+    document.merge(crate::support_tickets::document());
     document.merge(credential_models::document());
     document.merge(upstream_usage::document());
     document.merge(merchant_service_policy::document());
@@ -195,6 +196,7 @@ pub(crate) fn raw_openapi_document() -> OpenApi {
         Tag::new("认证设置"),
         Tag::new("密码重置"),
         Tag::new("个人资料与安全"),
+        Tag::new("工单"),
         Tag::new("我的钱包"),
         Tag::new("兑换码"),
         Tag::new("退款审批"),

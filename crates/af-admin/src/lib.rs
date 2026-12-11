@@ -111,6 +111,7 @@ mod balance_alert_tests;
 mod channel_read;
 mod channel_write;
 mod merchant_pool;
+pub use af_db::support_tickets;
 pub use merchant_pool::{DatabaseMerchantPoolService, MerchantFuture, MerchantPoolService};
 mod merchant_review_email;
 pub use merchant_review_email::MerchantReviewEmail;
