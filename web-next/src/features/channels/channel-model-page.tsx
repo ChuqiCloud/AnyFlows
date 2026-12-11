@@ -168,8 +168,12 @@ function ChannelModelWorkspace({ channel, refresh, refreshing }: {
         <Button type="button" size="sm" variant="light" className="-ms-2 mb-2" isDisabled={busy} onPress={() => leave('/console/channels')}>
           <ArrowLeft className="size-4" aria-hidden="true" />{t('channelModels.actions.back')}
         </Button>
-        <h2 className="text-xl font-semibold">{t('channelModels.title')}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold">{t('channelModels.title')}</h2>
+          <span className="rounded-full border border-[var(--hairline)] bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t('channelModels.scope')}</span>
+        </div>
         <p className="mt-1 break-words text-sm text-muted-foreground">{channel.name} · {t(`channels.protocol.${channel.protocol}`)}</p>
+        <p className="mt-2 max-w-3xl text-xs leading-5 text-muted-foreground">{t('channelModels.description')}</p>
       </div>
       <Button type="button" size="sm" variant="bordered" className="self-start sm:self-end" isDisabled={busy}
         onPress={() => leave(`/console/credentials?channel=${channel.id}`)}>{t('channelModels.actions.credentials')}</Button>

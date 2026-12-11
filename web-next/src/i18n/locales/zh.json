@@ -1500,6 +1500,8 @@
   },
   "channelModels": {
     "title": "渠道模型管理",
+    "scope": "渠道级",
+    "description": "决定这个渠道对外发布哪些模型、对外模型名如何映射到上游模型，以及哪些路由分组可以使用。渠道级限制对渠道下所有 Key 生效，单个 Key 只能在此范围内收紧。",
     "summary": {
       "mapping_one": "{{count}} 条",
       "mapping_other": "{{count}} 条"
@@ -1845,6 +1847,7 @@
       "retry": "重试",
       "add": "添加凭据",
       "models": "管理模型",
+      "channelModels": "渠道模型设置",
       "create": "创建凭据",
       "save": "保存修改",
       "edit": "编辑凭据",
