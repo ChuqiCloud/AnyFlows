@@ -36,9 +36,9 @@ AF_CREDENTIAL_ENCRYPTION__KEY=第二个随机值
 Apple 芯片用 `macos-arm64.tar.gz`，Intel 机器用 `macos-amd64.tar.gz`。校验并解压后进入目录：
 
 ```bash
-shasum -a 256 -c anyflows-v0.3.0-rc.1-macos-arm64.tar.gz.sha256
-tar -xzf anyflows-v0.3.0-rc.1-macos-arm64.tar.gz
-cd anyflows-v0.3.0-rc.1-macos-arm64
+shasum -a 256 -c anyflows-v0.3.0-rc.2-macos-arm64.tar.gz.sha256
+tar -xzf anyflows-v0.3.0-rc.2-macos-arm64.tar.gz
+cd anyflows-v0.3.0-rc.2-macos-arm64
 ```
 
 用 `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='` 生成两个随机值，在含 `start.sh` 的目录新建 `.env`，写入与 Windows 相同的五项配置，然后启动：

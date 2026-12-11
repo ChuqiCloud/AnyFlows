@@ -6,12 +6,12 @@ These steps target Debian 12 or a newer compatible system with sudo access, usin
 
 ## Download and verify
 
-Download the archive and the `.sha256` file with the same name from [Releases](https://github.com/ChuqiCloud/AnyFlows/releases) into one directory. The example uses the amd64 package of `v0.3.0-rc.1`:
+Download the archive and the `.sha256` file with the same name from [Releases](https://github.com/ChuqiCloud/AnyFlows/releases) into one directory. The example uses the amd64 package of `v0.3.0-rc.2`:
 
 ```bash
-sha256sum --check anyflows-v0.3.0-rc.1-linux-amd64.tar.gz.sha256
-tar -xzf anyflows-v0.3.0-rc.1-linux-amd64.tar.gz
-cd anyflows-v0.3.0-rc.1-linux-amd64
+sha256sum --check anyflows-v0.3.0-rc.2-linux-amd64.tar.gz.sha256
+tar -xzf anyflows-v0.3.0-rc.2-linux-amd64.tar.gz
+cd anyflows-v0.3.0-rc.2-linux-amd64
 ```
 
 The check must print `OK`. Download again if it fails.

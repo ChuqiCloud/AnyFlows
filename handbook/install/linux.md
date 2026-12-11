@@ -6,12 +6,12 @@
 
 ## 下载并核对
 
-从 [Releases](https://github.com/ChuqiCloud/AnyFlows/releases) 下载归档和同名 `.sha256` 文件到同一目录。以下以 `v0.3.0-rc.1` 的 amd64 包为例：
+从 [Releases](https://github.com/ChuqiCloud/AnyFlows/releases) 下载归档和同名 `.sha256` 文件到同一目录。以下以 `v0.3.0-rc.2` 的 amd64 包为例：
 
 ```bash
-sha256sum --check anyflows-v0.3.0-rc.1-linux-amd64.tar.gz.sha256
-tar -xzf anyflows-v0.3.0-rc.1-linux-amd64.tar.gz
-cd anyflows-v0.3.0-rc.1-linux-amd64
+sha256sum --check anyflows-v0.3.0-rc.2-linux-amd64.tar.gz.sha256
+tar -xzf anyflows-v0.3.0-rc.2-linux-amd64.tar.gz
+cd anyflows-v0.3.0-rc.2-linux-amd64
 ```
 
 校验结果应为 `OK`，不通过时重新下载。
