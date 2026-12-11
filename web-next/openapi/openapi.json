@@ -60937,6 +60937,12 @@
           "email_usage_alerts": {
             "type": "boolean"
           },
+          "email_admin_reminders": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "balance_alert_threshold": {
             "type": [
               "integer",
@@ -60953,6 +60959,7 @@
         "required": [
           "email_product_updates",
           "email_usage_alerts",
+          "email_admin_reminders",
           "balance_alert_enabled",
           "balance_alert_threshold",
           "effective_balance_alert_threshold",
@@ -60964,6 +60971,9 @@
             "type": "boolean"
           },
           "email_usage_alerts": {
+            "type": "boolean"
+          },
+          "email_admin_reminders": {
             "type": "boolean"
           },
           "balance_alert_enabled": {

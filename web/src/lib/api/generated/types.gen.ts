@@ -3721,11 +3721,13 @@ export type UserNotificationMarkReadResponse = {
 export type UserNotificationPreferencesRequest = {
     email_product_updates: boolean;
     email_usage_alerts: boolean;
+    email_admin_reminders?: boolean | null;
     balance_alert_threshold: number | null;
 };
 export type UserNotificationPreferencesResponse = {
     email_product_updates: boolean;
     email_usage_alerts: boolean;
+    email_admin_reminders: boolean;
     balance_alert_enabled: boolean;
     balance_alert_threshold: number | null;
     effective_balance_alert_threshold: number;

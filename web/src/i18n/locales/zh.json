@@ -7693,6 +7693,8 @@
       "productDescription": "接收新功能、版本和服务公告。",
       "usageTitle": "用量提醒",
       "usageDescription": "在用量或额度接近边界时接收提醒。",
+      "adminRemindersTitle": "接收管理员提醒",
+      "adminRemindersDescription": "通过绑定邮箱接收商户入驻、服务和模型上架的待审提醒。",
       "balanceAlertTitle": "余额预警阈值",
       "balanceAlertDescription": "余额低于有效阈值时，通过用量提醒邮件通知你。",
       "balanceAlertActive": "系统已启用",

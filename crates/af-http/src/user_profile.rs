@@ -104,6 +104,7 @@ pub(crate) struct UserProfileResponse {
 pub(crate) struct UserNotificationPreferencesResponse {
     email_product_updates: bool,
     email_usage_alerts: bool,
+    email_admin_reminders: bool,
     balance_alert_enabled: bool,
     #[schema(minimum = 1, required = true)]
     balance_alert_threshold: Option<i64>,
@@ -217,6 +218,7 @@ pub(crate) struct UserTwoFactorEnrollmentResponse {
 pub(crate) struct UserNotificationPreferencesRequest {
     email_product_updates: bool,
     email_usage_alerts: bool,
+    email_admin_reminders: Option<bool>,
     #[schema(minimum = 1, required = true)]
     balance_alert_threshold: Option<i64>,
 }
@@ -542,7 +544,8 @@ pub(crate) async fn update_notifications(
         request.email_usage_alerts,
         balance_alert_threshold,
     )
-    .map_err(map_profile_error)?;
+    .map_err(map_profile_error)?
+    .with_email_admin_reminders(request.email_admin_reminders);
     let profile = state
         .service
         .update_notifications(authentication.principal(), command)
@@ -582,6 +585,7 @@ impl UserNotificationPreferencesResponse {
         Self {
             email_product_updates: preferences.email_product_updates(),
             email_usage_alerts: preferences.email_usage_alerts(),
+            email_admin_reminders: preferences.email_admin_reminders(),
             balance_alert_enabled: preferences.balance_alert_enabled(),
             balance_alert_threshold: preferences.balance_alert_threshold().map(Quota::units),
             effective_balance_alert_threshold: preferences

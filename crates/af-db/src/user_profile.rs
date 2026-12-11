@@ -29,6 +29,7 @@ const MAX_TWO_FACTOR_ENROLLMENT_ATTEMPTS: i32 = 10;
 pub struct UserNotificationPreferencesRecord {
     email_product_updates: bool,
     email_usage_alerts: bool,
+    email_admin_reminders: bool,
     balance_alert_threshold: Option<Quota>,
 }
 
@@ -43,6 +44,7 @@ impl UserNotificationPreferencesRecord {
         Self {
             email_product_updates,
             email_usage_alerts,
+            email_admin_reminders: false,
             balance_alert_threshold,
         }
     }
@@ -57,6 +59,11 @@ impl UserNotificationPreferencesRecord {
     #[must_use]
     pub const fn email_usage_alerts(self) -> bool {
         self.email_usage_alerts
+    }
+
+    #[must_use]
+    pub const fn email_admin_reminders(self) -> bool {
+        self.email_admin_reminders
     }
 
     /// 返回个人余额预警阈值；空值表示继承系统默认值。
@@ -289,6 +296,7 @@ impl UserProfileRepository {
         &self,
         user_id: UserId,
         notifications: UserNotificationPreferencesRecord,
+        email_admin_reminders: Option<bool>,
     ) -> Result<UserProfileMutationOutcome, UserProfileRepositoryError> {
         if notifications
             .balance_alert_threshold()
@@ -298,7 +306,7 @@ impl UserProfileRepository {
         }
         match timeout(
             self.operation_timeout,
-            self.update_notifications_inner(user_id, notifications),
+            self.update_notifications_inner(user_id, notifications, email_admin_reminders),
         )
         .await
         {
@@ -704,14 +712,19 @@ impl UserProfileRepository {
         &self,
         user_id: UserId,
         notifications: UserNotificationPreferencesRecord,
+        email_admin_reminders: Option<bool>,
     ) -> Result<UserProfileMutationOutcome, UserProfileRepositoryError> {
         let transaction = self.begin_transaction().await?;
         let Some(existing) = lock_user(&transaction, user_id).await? else {
             commit_transaction(transaction).await?;
             return Ok(UserProfileMutationOutcome::NotFound);
         };
+        let email_admin_reminders = email_admin_reminders
+            .filter(|_| existing.role == 1)
+            .unwrap_or(existing.email_admin_reminders);
         if existing.email_product_updates == notifications.email_product_updates()
             && existing.email_usage_alerts == notifications.email_usage_alerts()
+            && existing.email_admin_reminders == email_admin_reminders
             && existing.balance_alert_threshold
                 == notifications.balance_alert_threshold().map(Quota::units)
         {
@@ -719,9 +732,13 @@ impl UserProfileRepository {
             commit_transaction(transaction).await?;
             return Ok(UserProfileMutationOutcome::Updated(record));
         }
+        let admin_reminders_changed = existing.email_admin_reminders != email_admin_reminders;
         let mut active = existing.into_active_model();
         active.email_product_updates = Set(notifications.email_product_updates());
         active.email_usage_alerts = Set(notifications.email_usage_alerts());
+        if admin_reminders_changed {
+            active.email_admin_reminders = Set(email_admin_reminders);
+        }
         active.balance_alert_threshold =
             Set(notifications.balance_alert_threshold().map(Quota::units));
         let saved = active
@@ -1101,11 +1118,12 @@ fn record_from_model(model: users::Model) -> Result<UserProfileRecord, UserProfi
         username: model.username,
         email: model.email,
         role: model.role,
-        notifications: UserNotificationPreferencesRecord::new(
-            model.email_product_updates,
-            model.email_usage_alerts,
+        notifications: UserNotificationPreferencesRecord {
+            email_product_updates: model.email_product_updates,
+            email_usage_alerts: model.email_usage_alerts,
+            email_admin_reminders: model.role == 1 && model.email_admin_reminders,
             balance_alert_threshold,
-        ),
+        },
     })
 }
 
@@ -1223,6 +1241,7 @@ mod tests {
         };
         assert_eq!(profile.username(), "owner");
         assert!(profile.notifications().email_usage_alerts());
+        assert!(profile.notifications().email_admin_reminders());
 
         let UserProfileMutationOutcome::Updated(profile) = repository
             .update_username(user_id, "owner-renamed".to_owned())
@@ -1236,6 +1255,7 @@ mod tests {
             .update_notifications(
                 user_id,
                 UserNotificationPreferencesRecord::new(true, false, Some(Quota::new(250)?)),
+                Some(false),
             )
             .await?
         else {
@@ -1243,6 +1263,7 @@ mod tests {
         };
         assert!(profile.notifications().email_product_updates());
         assert!(!profile.notifications().email_usage_alerts());
+        assert!(!profile.notifications().email_admin_reminders());
         assert_eq!(
             profile
                 .notifications()
@@ -1250,6 +1271,38 @@ mod tests {
                 .map(Quota::units),
             Some(250)
         );
+
+        let UserProfileMutationOutcome::Updated(profile) = repository
+            .update_notifications(
+                user_id,
+                UserNotificationPreferencesRecord::new(false, true, None),
+                None,
+            )
+            .await?
+        else {
+            panic!("旧客户端必须能保存通知偏好");
+        };
+        assert!(profile.notifications().email_usage_alerts());
+        assert!(!profile.notifications().email_admin_reminders());
+
+        users::Entity::update_many()
+            .col_expr(users::Column::Role, Expr::value(0_i16))
+            .filter(users::Column::Id.eq(user_id.get()))
+            .exec(pool.connection())
+            .await?;
+        repository
+            .update_notifications(
+                user_id,
+                UserNotificationPreferencesRecord::new(true, true, None),
+                Some(true),
+            )
+            .await?;
+        let stored = users::Entity::find_by_id(user_id.get())
+            .one(pool.connection())
+            .await?
+            .expect("user still exists");
+        assert!(stored.email_product_updates);
+        assert!(!stored.email_admin_reminders);
 
         assert!(matches!(
             repository.get(UserId::new(999).unwrap()).await?,

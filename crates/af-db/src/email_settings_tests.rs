@@ -50,7 +50,7 @@ fn settings_write(
 }
 
 #[tokio::test]
-async fn merchant_review_recipients_only_include_enabled_admins_with_bound_email()
+async fn merchant_review_recipients_only_include_subscribed_admins_with_bound_email()
 -> Result<(), Box<dyn Error>> {
     let (pool, repository) = installed_repository().await?;
     let InitialSetupOutcome::Initialized { user_id: admin_id } =
@@ -74,15 +74,31 @@ async fn merchant_review_recipients_only_include_enabled_admins_with_bound_email
     recipient.update(pool.connection()).await?;
 
     let now = TimeDateTimeWithTimeZone::now_utc();
-    for (name, email, role, status, deleted_at) in [
-        ("unbound", None, admin.role, Status::Enabled, None),
-        ("invalid", Some(" "), admin.role, Status::Enabled, None),
+    for (name, email, role, status, deleted_at, subscribed) in [
+        ("unbound", None, admin.role, Status::Enabled, None, true),
+        (
+            "invalid",
+            Some(" "),
+            admin.role,
+            Status::Enabled,
+            None,
+            true,
+        ),
+        (
+            "opted-out",
+            Some("opted-out@example.com"),
+            admin.role,
+            Status::Enabled,
+            None,
+            false,
+        ),
         (
             "regular",
             Some("regular@example.com"),
             0_i16,
             Status::Enabled,
             None,
+            true,
         ),
         (
             "disabled",
@@ -90,6 +106,7 @@ async fn merchant_review_recipients_only_include_enabled_admins_with_bound_email
             admin.role,
             Status::Disabled,
             None,
+            true,
         ),
         (
             "deleted",
@@ -97,6 +114,7 @@ async fn merchant_review_recipients_only_include_enabled_admins_with_bound_email
             admin.role,
             Status::Enabled,
             Some(now),
+            true,
         ),
     ] {
         let mut user = admin.clone().into_active_model();
@@ -107,6 +125,7 @@ async fn merchant_review_recipients_only_include_enabled_admins_with_bound_email
         user.status = Set(status.code());
         user.aff_code = Set(name.to_owned());
         user.deleted_at = Set(deleted_at);
+        user.email_admin_reminders = Set(subscribed);
         user.insert(pool.connection()).await?;
     }
 

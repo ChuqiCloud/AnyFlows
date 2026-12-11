@@ -86,6 +86,7 @@ impl UserProfile {
 pub struct UserNotificationPreferences {
     email_product_updates: bool,
     email_usage_alerts: bool,
+    email_admin_reminders: bool,
     balance_alert_enabled: bool,
     balance_alert_threshold: Option<Quota>,
     effective_balance_alert_threshold: Quota,
@@ -108,6 +109,7 @@ impl UserNotificationPreferences {
         Self {
             email_product_updates,
             email_usage_alerts,
+            email_admin_reminders: false,
             balance_alert_enabled,
             balance_alert_threshold,
             effective_balance_alert_threshold,
@@ -126,6 +128,11 @@ impl UserNotificationPreferences {
     #[must_use]
     pub const fn email_usage_alerts(self) -> bool {
         self.email_usage_alerts
+    }
+
+    #[must_use]
+    pub const fn email_admin_reminders(self) -> bool {
+        self.email_admin_reminders
     }
 
     /// 系统是否启用余额预警任务。
@@ -244,6 +251,7 @@ impl fmt::Debug for UserProfileUpdateCommand {
 pub struct UserNotificationPreferencesCommand {
     email_product_updates: bool,
     email_usage_alerts: bool,
+    email_admin_reminders: Option<bool>,
     balance_alert_threshold: Option<Quota>,
 }
 
@@ -260,8 +268,15 @@ impl UserNotificationPreferencesCommand {
         Ok(Self {
             email_product_updates,
             email_usage_alerts,
+            email_admin_reminders: None,
             balance_alert_threshold,
         })
+    }
+
+    #[must_use]
+    pub const fn with_email_admin_reminders(mut self, value: Option<bool>) -> Self {
+        self.email_admin_reminders = value;
+        self
     }
 
     fn into_record(self) -> UserNotificationPreferencesRecord {
@@ -898,7 +913,11 @@ impl UserProfileService for DatabaseUserProfileService {
             let settings = self.balance_alert_settings().await?;
             match self
                 .repository
-                .update_notifications(principal.user_id(), command.into_record())
+                .update_notifications(
+                    principal.user_id(),
+                    command.into_record(),
+                    command.email_admin_reminders,
+                )
                 .await
                 .map_err(map_repository_error)?
             {
@@ -1433,15 +1452,17 @@ fn profile_from_record(
         username: record.username().to_owned(),
         email: record.email().map(str::to_owned),
         role: SessionRole::from_database(record.role()).map_err(|_| UserProfileError::Internal)?,
-        notifications: UserNotificationPreferences::new(
-            record.notifications().email_product_updates(),
-            record.notifications().email_usage_alerts(),
-            settings.enabled(),
-            personal_threshold,
-            personal_threshold.unwrap_or(settings.default_threshold()),
-            settings.subscription_alert_enabled(),
-            settings.subscription_remaining_percent(),
-        ),
+        notifications: UserNotificationPreferences {
+            email_product_updates: record.notifications().email_product_updates(),
+            email_usage_alerts: record.notifications().email_usage_alerts(),
+            email_admin_reminders: record.notifications().email_admin_reminders(),
+            balance_alert_enabled: settings.enabled(),
+            balance_alert_threshold: personal_threshold,
+            effective_balance_alert_threshold: personal_threshold
+                .unwrap_or(settings.default_threshold()),
+            subscription_alert_enabled: settings.subscription_alert_enabled(),
+            subscription_remaining_percent: settings.subscription_remaining_percent(),
+        },
     })
 }
 
