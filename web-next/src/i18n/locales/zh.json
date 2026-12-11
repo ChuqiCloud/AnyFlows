@@ -9019,7 +9019,28 @@
       "copy": "复制模型 {{model}}",
       "empty": "当前暂无公开模型。",
       "note": "展示目录中的部分模型；价格与可用范围以模型广场的当前数据为准。",
-      "example": "配置示例"
+      "example": "配置示例",
+      "sampleBadge": "示例",
+      "sampleNote": "以下模型与价格为示例，仅用于说明展示形式；当前可用的模型与价格以模型广场为准。",
+      "columnModel": "模型与架构",
+      "columnGroup": "推荐线路分组",
+      "columnInput": "输入价格 (1M)",
+      "columnOutput": "输出价格 (1M)",
+      "copied": "已复制",
+      "groups": {
+        "ultraReasoning": "旗舰推理",
+        "ultraGeneral": "旗舰通用",
+        "primaryFast": "主力极速",
+        "reasoning": "深度推理",
+        "lowLatency": "极速低延时",
+        "costFirst": "成本优先"
+      }
+    },
+    "showcase": {
+      "eyebrow": "产品界面",
+      "heading": "模型广场与价格，一屏看清",
+      "description": "按供应商、计费方式与能力筛选模型，输入、输出与缓存价格并排列出。登录后查看当前分组的实际价格。",
+      "caption": "模型广场界面，示例数据"
     },
     "testimonials": {
       "eyebrow": "使用场景",
