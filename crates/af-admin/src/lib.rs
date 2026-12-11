@@ -112,6 +112,8 @@ mod channel_read;
 mod channel_write;
 mod merchant_pool;
 pub use merchant_pool::{DatabaseMerchantPoolService, MerchantFuture, MerchantPoolService};
+mod merchant_review_email;
+pub use merchant_review_email::MerchantReviewEmail;
 mod merchant_plugin_review;
 pub use merchant_plugin_review::{
     DatabaseMerchantPluginReviewService, MerchantPluginReview, MerchantPluginReviewCheck,

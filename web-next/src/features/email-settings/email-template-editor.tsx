@@ -80,7 +80,10 @@ export function EmailTemplateEditor({ templates, onChange, disabled }: EmailTemp
           onChange={(event) => update(event.target.value)}
           className="w-full resize-y rounded-lg border border-[var(--hairline)] bg-surface-2/35 p-2.5 font-mono text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-primary"
         />
-        <p id="email-template-hint" className="text-xs text-muted-foreground">{t('emailSettings.templates.hint')}</p>
+        <p id="email-template-hint" className="text-xs text-muted-foreground">
+          {t('emailSettings.templates.hint')}
+          {kind === 'merchant_review' ? ` ${t('emailSettings.templates.merchantReviewHint')}` : null}
+        </p>
         {error ? <p role="alert" className="text-xs text-destructive">{t(`emailSettings.templates.errors.${error}`)}</p> : null}
       </div>
       <div role="group" aria-label={t('emailSettings.templates.variables')} className="flex flex-wrap gap-1.5">

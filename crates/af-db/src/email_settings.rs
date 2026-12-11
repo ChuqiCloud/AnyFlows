@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, fmt, time::Duration};
 
+use af_domain::Status;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseTransaction, DbBackend, EntityTrait,
@@ -13,7 +14,7 @@ use tracing::{instrument::WithSubscriber as _, subscriber::NoSubscriber};
 
 use crate::{
     DatabasePool, EncryptedCredentialEnvelope,
-    entity::{EncryptedJson, SensitiveString, email_settings},
+    entity::{EncryptedJson, SensitiveString, email_settings, users},
 };
 
 const EMAIL_SETTINGS_ID: i16 = 1;
@@ -305,7 +306,7 @@ pub enum EmailSettingsRepositoryError {
     InvalidSettings,
 }
 
-/// 系统 SMTP 配置的固定记录仓储。
+/// 系统 SMTP 配置及管理员邮件收件人仓储。
 #[derive(Clone)]
 pub struct EmailSettingsRepository {
     pool: DatabasePool,
@@ -331,6 +332,30 @@ impl EmailSettingsRepository {
     pub async fn settings(&self) -> Result<EmailSettingsRecord, EmailSettingsRepositoryError> {
         match timeout(self.operation_timeout, self.settings_inner()).await {
             Ok(result) => result,
+            Err(_) => Err(internal_error(EmailSettingsRepositoryError::Timeout)),
+        }
+    }
+
+    /// 读取启用且未删除的管理员邮箱，用于后台事务通知。
+    pub async fn active_admin_recipients(
+        &self,
+    ) -> Result<Vec<String>, EmailSettingsRepositoryError> {
+        let operation = users::Entity::find()
+            .select_only()
+            .column(users::Column::Email)
+            .filter(users::Column::Role.eq(1_i16))
+            .filter(users::Column::Status.eq(Status::Enabled.code()))
+            .filter(users::Column::DeletedAt.is_null())
+            .filter(users::Column::Email.is_not_null())
+            .into_tuple::<String>()
+            .all(self.pool.connection())
+            .with_subscriber(NoSubscriber::default());
+        match timeout(self.operation_timeout, operation).await {
+            Ok(Ok(emails)) => Ok(emails
+                .into_iter()
+                .filter(|email| is_valid_email_address(email))
+                .collect()),
+            Ok(Err(_)) => Err(query_error("email_admin_recipients_read")),
             Err(_) => Err(internal_error(EmailSettingsRepositoryError::Timeout)),
         }
     }

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { useBalanceDisplay } from '@/features/site-settings/use-balance-display'
 import { merchantPoolErrorCode } from './merchant-pool-error'
 import { useMerchantAction, useMerchantPools, useMerchantProfiles, useMerchantServices, useMerchantWithdrawals } from './merchant-pool-api'
@@ -18,12 +19,21 @@ import { MerchantAdminPoolsTable, MerchantAdminProfilesTable, MerchantAdminServi
 import { PoolButton as Button, PoolEmpty, PoolError, PoolHeader, PoolLoading, PoolPager, PoolSelect } from './merchant-pool-ui'
 
 export function MerchantAdminPage() {
+  const [params] = useSearchParams()
+  const tab = params.get('tab')
+  const reviewPanel = tab === 'merchants' || tab === 'services' ? tab : undefined
+  return <MerchantAdminWorkspace key={reviewPanel} reviewPanel={reviewPanel} />
+}
+
+type MerchantAdminPanel = 'pools' | 'merchants' | 'services' | 'withdrawals' | 'payoutSettings' | 'payouts'
+
+function MerchantAdminWorkspace({ reviewPanel }: { reviewPanel?: 'merchants' | 'services' }) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const { formatQuota } = useBalanceDisplay()
-  const [panel, setPanel] = useState<'pools' | 'merchants' | 'services' | 'withdrawals' | 'payoutSettings' | 'payouts'>('pools')
+  const [panel, setPanel] = useState<MerchantAdminPanel>(reviewPanel ?? 'pools')
   const [page, setPage] = useState(0)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(reviewPanel ? 'pending' : '')
   const pools = useMerchantPools(true, page + 1)
   const termsPools = useMerchantPools(true)
   const merchants = useMerchantProfiles(page + 1, status)

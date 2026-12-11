@@ -220,6 +220,7 @@ pub struct AuthenticationReady {
     site_settings_repository: SiteSettingsRepository,
     announcement_service: Arc<dyn af_admin::AnnouncementService>,
     admin_email_settings_service: Arc<dyn AdminEmailSettingsService>,
+    merchant_review_email: af_admin::MerchantReviewEmail,
     admin_credential_proxy_service: Arc<dyn AdminCredentialProxyService>,
     custom_oauth2_provider_repository: CustomOAuth2ProviderRepository,
     model_provider_catalog_repository: ModelProviderCatalogRepository,
@@ -1156,6 +1157,12 @@ impl Bootstrap<DatabaseReady> {
                 })
                 .transpose()
                 .map_err(BootstrapError::PasskeyAuthenticationService)?;
+        let merchant_review_email = af_admin::MerchantReviewEmail::new(
+            email_settings_repository.clone(),
+            site_settings_repository.clone(),
+            system_secret_cipher.clone(),
+            Arc::clone(&smtp_delivery),
+        );
         let admin_email_settings_service = DatabaseAdminEmailSettingsService::new(
             email_settings_repository,
             system_secret_cipher.clone(),
@@ -1319,6 +1326,7 @@ impl Bootstrap<DatabaseReady> {
                 )),
                 site_settings_repository,
                 admin_email_settings_service: Arc::new(admin_email_settings_service),
+                merchant_review_email,
                 admin_credential_proxy_service,
                 custom_oauth2_provider_repository,
                 model_provider_catalog_repository,
@@ -3243,6 +3251,7 @@ impl Bootstrap<Supervised> {
                 CredentialDecryptor::new(self.config.credential_encryption())
                     .expect("凭据解密配置已在基础设施初始化时校验"),
             )
+            .with_review_email(self.stage.infrastructure.merchant_review_email.clone())
             .with_blocked_hosts(
                 self.config
                     .server()

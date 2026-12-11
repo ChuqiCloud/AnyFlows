@@ -5050,6 +5050,7 @@
       "kind": "邮件类型",
       "html": "HTML 正文",
       "hint": "点击变量插入到光标处。保存空白正文可恢复该类型的默认邮件。",
+      "merchantReviewHint": "收到商户入驻或服务上架申请后，系统会通知已绑定邮箱且处于启用状态的管理员。",
       "variables": "可插入的变量",
       "useExample": "载入示例模板",
       "restore": "恢复默认正文",
@@ -5060,6 +5061,7 @@
         "password_reset": "密码重置",
         "balance_alert": "余额预警",
         "subscription_balance_alert": "订阅额度预警",
+        "merchant_review": "商户审核提醒",
         "smtp_test": "SMTP 测试"
       },
       "samples": {
@@ -5068,6 +5070,7 @@
         "password_reset": "请在 {{expires_minutes}} 分钟内打开以下链接重置 {{site_name}} 密码。\n{{reset_url}}",
         "balance_alert": "您好，{{username}}。当前可用额度为 {{balance}}，低于提醒阈值 {{threshold}}。",
         "subscription_balance_alert": "您好，{{username}}。订阅 {{plan_name}} 当前剩余 {{remaining}} / {{quota}}，已达到 {{threshold_percent}}% 提醒阈值。本窗口将于 {{window_end}} 结束。",
+        "merchant_review": "商户 {{merchant_name}} 提交了服务 {{service_name}} 的上架申请，涉及 {{model_count}} 个模型。请到后台商户共享池审核。\n{{review_url}}",
         "smtp_test": "收到此邮件表示 SMTP 配置可用。"
       },
       "errors": {

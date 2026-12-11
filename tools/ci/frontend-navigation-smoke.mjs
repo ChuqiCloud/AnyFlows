@@ -148,8 +148,6 @@ try {
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] })
   page = await browser.newPage({ viewport: { width: 1280, height: 960 }, locale: 'zh-CN', reducedMotion: 'reduce' })
   page.setDefaultTimeout(20000)
-  // The first navigation also pays Vite's cold dependency scan on a fresh CI runner.
-  // Keep assertion timeouts strict while allowing that one-time compilation to finish.
   page.setDefaultNavigationTimeout(60000)
   page.on('pageerror', error => errors.push(error.stack || error.message))
   await page.addInitScript(() => {
@@ -357,8 +355,8 @@ try {
     }
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
   })
-  const open = async (path = '/', role = 'public') => {
-    await page.goto(`${origin}/.navigation-smoke.html?${new URLSearchParams({ path, role })}`)
+  const open = async (path = '/', role = 'public', options) => {
+    await page.goto(`${origin}/.navigation-smoke.html?${new URLSearchParams({ path, role })}`, options)
   }
   const noOverflow = async (description) => {
     await page.evaluate(() => document.fonts.ready)
@@ -376,7 +374,8 @@ try {
   // The landing page is a static marketing page: it must render its featured-model table
   // and the deployment URL without touching the model catalog API.
   const featuredModel = 'Claude Opus 5.5'
-  await open()
+  // A fresh runner scans and bundles the dev dependencies on the first page load.
+  await open('/', 'public', { timeout: 180000 })
   await page.getByRole('table').getByText(featuredModel, { exact: true }).waitFor()
   await page.getByText('"https://gateway.example.test/v1"', { exact: true }).waitFor()
   await page.getByText(publicStatusCopy.states.operational, { exact: true }).waitFor()

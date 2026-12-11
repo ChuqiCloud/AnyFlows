@@ -1,13 +1,18 @@
 use std::{error::Error, time::Duration};
 
-use sea_orm::{EntityTrait, PaginatorTrait};
+use af_domain::Status;
+use sea_orm::{
+    ActiveModelTrait, ActiveValue::NotSet, EntityTrait, IntoActiveModel, PaginatorTrait, Set,
+    entity::prelude::TimeDateTimeWithTimeZone,
+};
 
 use super::{
     DatabaseOptions, EmailPasswordUpdate, EmailSettingsRepository,
     EmailSettingsRepositoryConfigError, EmailSettingsRepositoryError, EmailSettingsWriteRecord,
-    EmailTlsMode, EncryptedCredentialEnvelope, MigrationOptions,
+    EmailTlsMode, EncryptedCredentialEnvelope, InitialSetupOutcome, InitialSetupRecord,
+    InitialSetupRepository, MigrationOptions,
 };
-use crate::entity::email_settings;
+use crate::entity::{email_settings, users};
 
 async fn installed_repository()
 -> Result<(crate::DatabasePool, EmailSettingsRepository), Box<dyn Error>> {
@@ -42,6 +47,75 @@ fn settings_write(
         Some("reply@example.com".to_owned()),
         10,
     )
+}
+
+#[tokio::test]
+async fn merchant_review_recipients_only_include_enabled_admins_with_bound_email()
+-> Result<(), Box<dyn Error>> {
+    let (pool, repository) = installed_repository().await?;
+    let InitialSetupOutcome::Initialized { user_id: admin_id } =
+        InitialSetupRepository::new(pool.clone(), Duration::from_secs(5))?
+            .initialize(InitialSetupRecord::new(
+                "merchant-review-admin".to_owned(),
+                "a secure merchant review password".to_owned(),
+            ))
+            .await?
+    else {
+        panic!("initial admin must be created");
+    };
+    let admin = users::Entity::find_by_id(admin_id.get())
+        .one(pool.connection())
+        .await?
+        .expect("initial admin exists");
+    let mut recipient = admin.clone().into_active_model();
+    recipient.email = Set(Some("review@example.com".to_owned()));
+    recipient.email_product_updates = Set(false);
+    recipient.email_usage_alerts = Set(false);
+    recipient.update(pool.connection()).await?;
+
+    let now = TimeDateTimeWithTimeZone::now_utc();
+    for (name, email, role, status, deleted_at) in [
+        ("unbound", None, admin.role, Status::Enabled, None),
+        ("invalid", Some(" "), admin.role, Status::Enabled, None),
+        (
+            "regular",
+            Some("regular@example.com"),
+            0_i16,
+            Status::Enabled,
+            None,
+        ),
+        (
+            "disabled",
+            Some("disabled@example.com"),
+            admin.role,
+            Status::Disabled,
+            None,
+        ),
+        (
+            "deleted",
+            Some("deleted@example.com"),
+            admin.role,
+            Status::Enabled,
+            Some(now),
+        ),
+    ] {
+        let mut user = admin.clone().into_active_model();
+        user.id = NotSet;
+        user.username = Set(name.to_owned());
+        user.email = Set(email.map(str::to_owned));
+        user.role = Set(role);
+        user.status = Set(status.code());
+        user.aff_code = Set(name.to_owned());
+        user.deleted_at = Set(deleted_at);
+        user.insert(pool.connection()).await?;
+    }
+
+    assert_eq!(
+        repository.active_admin_recipients().await?,
+        ["review@example.com"]
+    );
+    pool.close().await?;
+    Ok(())
 }
 
 #[tokio::test]
