@@ -23,10 +23,10 @@ openssl rand -hex 24
 openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
 ```
 
-Run `umask 077` in the same directory, then create `.env` in your editor and fill in the password and keys. The example pins `v0.3.0-rc.1`. Once a stable image is available, you can omit `ANYFLOWS_IMAGE` to use the default `latest` tag. [Docker Hub tags](https://hub.docker.com/r/mryunqi/anyflows/tags)
+Run `umask 077` in the same directory, then create `.env` in your editor and fill in the password and keys. The example pins `v0.3.0-rc.2`. Once a stable image is available, you can omit `ANYFLOWS_IMAGE` to use the default `latest` tag. [Docker Hub tags](https://hub.docker.com/r/mryunqi/anyflows/tags)
 
 ```dotenv
-ANYFLOWS_IMAGE=mryunqi/anyflows:v0.3.0-rc.1
+ANYFLOWS_IMAGE=mryunqi/anyflows:v0.3.0-rc.2
 POSTGRES_PASSWORD=replace-with-database-password
 AF_AUTH__SESSION_SIGNING_KEY=replace-with-session-signing-key
 AF_CREDENTIAL_ENCRYPTION__KEY=replace-with-credential-encryption-key

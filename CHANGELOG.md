@@ -1,3 +1,27 @@
+## 0.3.0-rc.2 - 2026-12-12
+
+### 新增
+
+- 控制台新增「我的工单」和「工单管理」。普通工单可关联平台模型、商户渠道或渠道下的指定模型。共享池和模型广场支持直接发起举报并带入对象，管理员可回复、关闭或重新打开工单。([#175](https://github.com/ChuqiCloud/AnyFlows/pull/175))
+- 游客可从顶栏打开共享池，浏览已公开的商户服务、模型和价格。([#167](https://github.com/ChuqiCloud/AnyFlows/pull/167))
+- 商户提交入驻申请或服务上架申请时，系统向已绑定邮箱且开启提醒的管理员发送邮件。管理员可在个人资料中关闭提醒，站点可自定义邮件模板。([#172](https://github.com/ChuqiCloud/AnyFlows/pull/172)、[#174](https://github.com/ChuqiCloud/AnyFlows/pull/174))
+- 新增中英文文档站，覆盖安装、首次调用、控制台管理和插件开发。发行流程新增 Docker Hub 多架构镜像，Compose 可直接拉取版本镜像。([#165](https://github.com/ChuqiCloud/AnyFlows/pull/165)、[#166](https://github.com/ChuqiCloud/AnyFlows/pull/166)、[#168](https://github.com/ChuqiCloud/AnyFlows/pull/168)、[#169](https://github.com/ChuqiCloud/AnyFlows/pull/169))
+
+### 改进
+
+- 商户添加服务模型时可从目录批量选择，并查看平台参考价。渠道管理分别标明渠道级和 Key 级模型白名单。([#171](https://github.com/ChuqiCloud/AnyFlows/pull/171)、[#173](https://github.com/ChuqiCloud/AnyFlows/pull/173))
+- 首页改为展示可核实的产品信息，补齐中英文案。修复模型广场在控制台侧栏未高亮的问题。([#164](https://github.com/ChuqiCloud/AnyFlows/pull/164)、[#170](https://github.com/ChuqiCloud/AnyFlows/pull/170))
+
+### 安全更新
+
+- 将邮件依赖 `lettre` 升级至 `0.11.26`，修复依赖安全审计报告的问题。([#167](https://github.com/ChuqiCloud/AnyFlows/pull/167))
+
+### 升级与兼容
+
+- 升级前备份数据库、配置和计费 WAL。首次启动自动迁移管理员提醒偏好，并创建工单和消息表。已有管理员默认接收审核提醒，实际投递需要配置 SMTP 并绑定邮箱。([#172](https://github.com/ChuqiCloud/AnyFlows/pull/172)、[#174](https://github.com/ChuqiCloud/AnyFlows/pull/174)、[#175](https://github.com/ChuqiCloud/AnyFlows/pull/175))
+
+完整变更：[v0.3.0-rc.1...v0.3.0-rc.2](https://github.com/ChuqiCloud/AnyFlows/compare/v0.3.0-rc.1...v0.3.0-rc.2)。
+
 ## 0.3.0-rc.1 - 2026-12-09
 
 本版本是 AnyFlows 0.3.0 的首个发布候选，包含站点导航开关、调用日志计费明细和前端交互调整。

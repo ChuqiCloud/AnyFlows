@@ -6,8 +6,8 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-af-plugin-contract = { path = "../af-plugin-contract", version = "0.3.0-rc.1" }
-af-httpclient = { path = "../af-httpclient", version = "0.3.0-rc.1" }
+af-plugin-contract = { path = "../af-plugin-contract", version = "0.3.0-rc.2" }
+af-httpclient = { path = "../af-httpclient", version = "0.3.0-rc.2" }
 jsonschema = { version = "0.17.1", default-features = false, features = ["draft202012"] }
 regex.workspace = true
 async-trait.workspace = true

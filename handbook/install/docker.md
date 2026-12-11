@@ -23,10 +23,10 @@ openssl rand -hex 24
 openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
 ```
 
-在同一目录运行 `umask 077`，用编辑器新建 `.env`，填入刚生成的密码和密钥。示例使用 `v0.3.0-rc.1`。发布稳定版后，也可以省略 `ANYFLOWS_IMAGE`，使用默认的 `latest`。 [Docker Hub 镜像标签](https://hub.docker.com/r/mryunqi/anyflows/tags)
+在同一目录运行 `umask 077`，用编辑器新建 `.env`，填入刚生成的密码和密钥。示例使用 `v0.3.0-rc.2`。发布稳定版后，也可以省略 `ANYFLOWS_IMAGE`，使用默认的 `latest`。 [Docker Hub 镜像标签](https://hub.docker.com/r/mryunqi/anyflows/tags)
 
 ```dotenv
-ANYFLOWS_IMAGE=mryunqi/anyflows:v0.3.0-rc.1
+ANYFLOWS_IMAGE=mryunqi/anyflows:v0.3.0-rc.2
 POSTGRES_PASSWORD=替换为数据库密码
 AF_AUTH__SESSION_SIGNING_KEY=替换为会话签名密钥
 AF_CREDENTIAL_ENCRYPTION__KEY=替换为凭据加密密钥

@@ -36,9 +36,9 @@ Start the service:
 Apple silicon uses `macos-arm64.tar.gz`, Intel machines use `macos-amd64.tar.gz`. Verify, extract and enter the folder:
 
 ```bash
-shasum -a 256 -c anyflows-v0.3.0-rc.1-macos-arm64.tar.gz.sha256
-tar -xzf anyflows-v0.3.0-rc.1-macos-arm64.tar.gz
-cd anyflows-v0.3.0-rc.1-macos-arm64
+shasum -a 256 -c anyflows-v0.3.0-rc.2-macos-arm64.tar.gz.sha256
+tar -xzf anyflows-v0.3.0-rc.2-macos-arm64.tar.gz
+cd anyflows-v0.3.0-rc.2-macos-arm64
 ```
 
 Generate two random values with `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`, create `.env` next to `start.sh` with the same five settings as on Windows, then start:
