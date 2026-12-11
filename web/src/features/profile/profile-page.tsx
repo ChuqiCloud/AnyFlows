@@ -808,8 +808,10 @@ function PasskeyCard({ onPasswordChanged }: ProfilePageProps) {
 function NotificationsCard({ profile }: { profile: UserProfileResponse }) {
   const { t } = useTranslation()
   const mutation = useUpdateUserNotificationPreferences()
+  const isAdmin = profile.role === 'admin'
   const [productUpdates, setProductUpdates] = useState(profile.notifications.email_product_updates)
   const [usageAlerts, setUsageAlerts] = useState(profile.notifications.email_usage_alerts)
+  const [adminReminders, setAdminReminders] = useState(profile.notifications.email_admin_reminders)
   const [thresholdMode, setThresholdMode] = useState<'inherit' | 'custom'>(
     profile.notifications.balance_alert_threshold === null ? 'inherit' : 'custom',
   )
@@ -820,6 +822,7 @@ function NotificationsCard({ profile }: { profile: UserProfileResponse }) {
   useEffect(() => {
     setProductUpdates(profile.notifications.email_product_updates)
     setUsageAlerts(profile.notifications.email_usage_alerts)
+    setAdminReminders(profile.notifications.email_admin_reminders)
     setThresholdMode(profile.notifications.balance_alert_threshold === null ? 'inherit' : 'custom')
     setThresholdInput(String(
       profile.notifications.balance_alert_threshold ?? profile.notifications.effective_balance_alert_threshold,
@@ -830,8 +833,10 @@ function NotificationsCard({ profile }: { profile: UserProfileResponse }) {
   const thresholdValid = thresholdMode === 'inherit'
     || (Number.isSafeInteger(parsedThreshold) && parsedThreshold >= 1)
   const savedThreshold = thresholdMode === 'inherit' ? null : parsedThreshold
+  const adminRemindersChanged = isAdmin && adminReminders !== profile.notifications.email_admin_reminders
   const changed = productUpdates !== profile.notifications.email_product_updates
     || usageAlerts !== profile.notifications.email_usage_alerts
+    || adminRemindersChanged
     || (thresholdValid && savedThreshold !== profile.notifications.balance_alert_threshold)
   const submit = async () => {
     if (!changed || !thresholdValid) return
@@ -839,6 +844,7 @@ function NotificationsCard({ profile }: { profile: UserProfileResponse }) {
       await mutation.mutateAsync({
         email_product_updates: productUpdates,
         email_usage_alerts: usageAlerts,
+        ...(adminRemindersChanged ? { email_admin_reminders: adminReminders } : {}),
         balance_alert_threshold: savedThreshold,
       })
     } catch {
@@ -855,6 +861,15 @@ function NotificationsCard({ profile }: { profile: UserProfileResponse }) {
         <div className="divide-y divide-[var(--hairline)]">
           <PreferenceRow id="profile-product-updates" title={t('profile.notifications.productTitle')} description={t('profile.notifications.productDescription')} checked={productUpdates} onCheckedChange={setProductUpdates} />
           <PreferenceRow id="profile-usage-alerts" title={t('profile.notifications.usageTitle')} description={t('profile.notifications.usageDescription')} checked={usageAlerts} onCheckedChange={setUsageAlerts} />
+          {isAdmin ? (
+            <PreferenceRow
+              id="profile-admin-reminders"
+              title={t('profile.notifications.adminRemindersTitle')}
+              description={t('profile.notifications.adminRemindersDescription')}
+              checked={adminReminders}
+              onCheckedChange={setAdminReminders}
+            />
+          ) : null}
           <div className="py-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 gap-3">

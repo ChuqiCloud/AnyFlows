@@ -120,7 +120,7 @@ try {
         }
       } else body = state
     } else if (path === '/api/account/profile') {
-      body = { id: 1, username: 'fixture-owner', email: null, role: 'user', notifications: { email_product_updates: false, email_usage_alerts: false, balance_alert_enabled: false, balance_alert_threshold: null, effective_balance_alert_threshold: 100, subscription_alert_enabled: false, subscription_remaining_percent: 10 } }
+      body = { id: 1, username: 'fixture-owner', email: null, role: 'user', notifications: { email_product_updates: false, email_usage_alerts: false, email_admin_reminders: false, balance_alert_enabled: false, balance_alert_threshold: null, effective_balance_alert_threshold: 100, subscription_alert_enabled: false, subscription_remaining_percent: 10 } }
     } else if (path === '/api/account/passkeys') body = { items: [] }
     else if (path === '/api/account/notifications') body = { entries: [], next_cursor: null, unread_count: 0 }
     else { unexpected.push(`${request.method()} ${path}`); status = 404; body = {} }

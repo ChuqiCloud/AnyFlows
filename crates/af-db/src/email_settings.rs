@@ -336,7 +336,7 @@ impl EmailSettingsRepository {
         }
     }
 
-    /// 读取启用且未删除的管理员邮箱，用于后台事务通知。
+    /// 读取已开启管理员提醒且账号有效的管理员邮箱。
     pub async fn active_admin_recipients(
         &self,
     ) -> Result<Vec<String>, EmailSettingsRepositoryError> {
@@ -344,6 +344,7 @@ impl EmailSettingsRepository {
             .select_only()
             .column(users::Column::Email)
             .filter(users::Column::Role.eq(1_i16))
+            .filter(users::Column::EmailAdminReminders.eq(true))
             .filter(users::Column::Status.eq(Status::Enabled.code()))
             .filter(users::Column::DeletedAt.is_null())
             .filter(users::Column::Email.is_not_null())

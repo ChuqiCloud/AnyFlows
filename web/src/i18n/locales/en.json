@@ -7694,6 +7694,8 @@
       "productDescription": "Receive new feature, version, and service announcements.",
       "usageTitle": "Usage alerts",
       "usageDescription": "Receive alerts when usage or quota approaches a boundary.",
+      "adminRemindersTitle": "Administrator reminders",
+      "adminRemindersDescription": "Receive email when merchant applications, services, or models are awaiting review.",
       "balanceAlertTitle": "Balance alert threshold",
       "balanceAlertDescription": "Receive a usage email when your balance falls below the effective threshold.",
       "balanceAlertActive": "System enabled",
