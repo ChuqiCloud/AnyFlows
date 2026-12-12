@@ -560,6 +560,8 @@
     "subscriptions": "My subscriptions",
     "invitations": "Invitations",
     "profile": "Profile",
+    "supportTickets": "My tickets",
+    "adminSupportTickets": "Ticket management",
     "users": "Users",
     "subscriptionManagement": "Subscription management",
     "redemptionCodes": "Redemption codes",

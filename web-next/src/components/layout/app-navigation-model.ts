@@ -18,6 +18,8 @@ export type NavKey =
   | 'accountVerificationReviews'
   | 'invitationSettings'
   | 'profile'
+  | 'supportTickets'
+  | 'adminSupportTickets'
   | 'users'
   | 'subscriptionManagement'
   | 'redemptionCodes'
@@ -62,6 +64,7 @@ export const userWorkspaceItems = [
   'wallet',
   'invitations',
   'accountVerification',
+  'supportTickets',
   'profile',
 ] as const satisfies readonly NavKey[]
 
@@ -80,12 +83,14 @@ export const adminWorkspaceItems = [
   'wallet',
   'invitations',
   'accountVerification',
+  'supportTickets',
   'profile',
 ] as const satisfies readonly NavKey[]
 
 /** 系统管理：运维、网关与平台配置，全部是管理员专属。 */
 export const systemSectionItems = [
   'users',
+  'adminSupportTickets',
   'accountVerificationReviews',
   'invitationSettings',
   'subscriptionManagement',
@@ -122,7 +127,7 @@ export type SystemNavigationGroupKey = 'users' | 'gateway' | 'commerce' | 'site'
 export const systemPinnedItems = ['keys', 'runtimeStatus', 'pluginLifecycle', 'debugTraces'] as const satisfies readonly NavKey[]
 
 export const systemNavigationGroups = {
-  users: ['users', 'accountVerificationReviews', 'invitationSettings'],
+  users: ['users', 'adminSupportTickets', 'accountVerificationReviews', 'invitationSettings'],
   gateway: ['channels', 'merchantPoolAdmin', 'routes', 'modelSettings', 'modelProviders', 'groupSettings', 'clientProfiles', 'credentials', 'credentialProxies'],
   commerce: ['subscriptionManagement', 'redemptionCodes', 'refunds', 'paymentSettings', 'billingSettings'],
   site: ['siteSettings', 'about', 'siteNavigation', 'announcements', 'emailSettings', 'authenticationSettings', 'accountVerificationSettings', 'networkSettings'],
