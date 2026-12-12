@@ -344,49 +344,6 @@ export function LandingPage() {
 
         </div>
 
-        {/* ===================== PRODUCT SHOWCASE ===================== */}
-        <section className="mx-auto w-full max-w-[1240px] px-4 pb-20 sm:px-6 sm:pb-24 lg:px-8">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div className="max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-                {t('landing.showcase.eyebrow')}
-              </p>
-              <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                {t('landing.showcase.heading')}
-              </h2>
-              <p className="mt-2.5 text-sm leading-6 text-muted-foreground sm:text-base">
-                {t('landing.showcase.description')}
-              </p>
-            </div>
-            <RouterLink
-              to="/models"
-              className="group inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
-            >
-              <span>{t('landing.nav.models')}</span>
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-            </RouterLink>
-          </div>
-
-          {/* 真实界面截图：窗口框 + 轻微光晕，下缘用渐隐收进页面底 */}
-          <figure className="relative mt-10">
-            <div
-              className="pointer-events-none absolute -inset-x-4 -top-6 h-40 rounded-[32px] bg-gradient-to-r from-primary/20 via-brand/15 to-success/15 blur-3xl"
-              aria-hidden="true"
-            />
-            <div className="relative overflow-hidden rounded-2xl border border-[var(--hairline)] bg-surface-1 shadow-2xl">
-              <img
-                className="block h-auto w-full"
-                src="/assets/landing/model-catalog.jpg"
-                alt={t('landing.showcase.caption')}
-                width={2880}
-                height={1880}
-                loading="lazy"
-              />
-            </div>
-            <figcaption className="mt-3 text-xs text-muted-foreground">{t('landing.showcase.caption')}</figcaption>
-          </figure>
-        </section>
-
         {/* ===================== FEATURED MODELS & LIVE PRICING MATRIX ===================== */}
         <FeaturedModelsTable />
 
@@ -580,8 +537,7 @@ export function LandingPage() {
         </section>
 
         {/* ===================== LIVE REQUEST JOURNEY & DEMO ===================== */}
-        {/* 深色带：无论浅色还是深色主题都固定用深底，给整页一个节奏断点 */}
-        <section className="dark next-landing-band border-t border-[var(--hairline)]">
+        <section className="border-t border-[var(--hairline)] bg-surface-sunken/40">
           <div className="mx-auto grid w-full max-w-[1240px] gap-10 px-4 py-20 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-center lg:px-8">
             <div>
               <p className="font-mono text-xs font-semibold tracking-[0.2em] text-primary uppercase">

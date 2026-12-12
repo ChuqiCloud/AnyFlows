@@ -9096,12 +9096,6 @@
         "costFirst": "成本优先"
       }
     },
-    "showcase": {
-      "eyebrow": "产品界面",
-      "heading": "模型广场与价格，一屏看清",
-      "description": "按供应商、计费方式与能力筛选模型，输入、输出与缓存价格并排列出。登录后查看当前分组的实际价格。",
-      "caption": "模型广场界面，示例数据"
-    },
     "testimonials": {
       "eyebrow": "使用场景",
       "heading": "从开发工具到业务服务",

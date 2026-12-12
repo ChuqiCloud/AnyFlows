@@ -9099,12 +9099,6 @@
         "costFirst": "Cost first"
       }
     },
-    "showcase": {
-      "eyebrow": "Product",
-      "heading": "The catalog and its prices on one screen",
-      "description": "Filter models by provider, billing mode and capability, with input, output and cache prices side by side. Sign in to see the prices for your current group.",
-      "caption": "The model catalog, sample data"
-    },
     "testimonials": {
       "eyebrow": "USE CASES",
       "heading": "From developer tools to application services",
