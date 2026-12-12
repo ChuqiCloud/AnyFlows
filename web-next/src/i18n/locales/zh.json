@@ -560,6 +560,8 @@
     "subscriptions": "我的订阅",
     "invitations": "邀请中心",
     "profile": "个人资料",
+    "supportTickets": "我的工单",
+    "adminSupportTickets": "工单管理",
     "users": "用户管理",
     "subscriptionManagement": "订阅管理",
     "redemptionCodes": "兑换码管理",

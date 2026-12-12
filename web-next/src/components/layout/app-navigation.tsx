@@ -62,6 +62,8 @@ const navItems = {
   subscriptions: { key: 'subscriptions', icon: 'solar:calendar-mark-linear', href: '/console/subscriptions' },
   invitations: { key: 'invitations', icon: 'solar:gift-linear', href: '/console/invitations' },
   profile: { key: 'profile', icon: 'solar:user-id-linear', href: '/console/profile' },
+  supportTickets: { key: 'supportTickets', icon: 'solar:chat-round-dots-linear', href: '/console/support-tickets' },
+  adminSupportTickets: { key: 'adminSupportTickets', icon: 'solar:ticket-check-linear', href: '/console/system-settings/support-tickets' },
   users: { key: 'users', icon: 'solar:users-group-two-rounded-linear', href: '/console/users' },
   subscriptionManagement: { key: 'subscriptionManagement', icon: 'solar:layers-minimalistic-linear', href: '/console/subscription-management' },
   redemptionCodes: { key: 'redemptionCodes', icon: 'solar:ticket-linear', href: '/console/redemption-codes' },
