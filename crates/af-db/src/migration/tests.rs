@@ -1,9 +1,15 @@
 use std::env;
 use std::error::Error;
+use std::time::Duration;
 
 use sea_orm_migration::prelude::*;
 
 use super::{LEGACY_ENTERPRISE_MIGRATION_VERSIONS, Migrator};
+use crate::{
+    AuthChallengeConsume, AuthChallengeConsumeOutcome, AuthChallengeIssue,
+    AuthChallengeIssueOutcome, AuthChallengePurpose, AuthChallengeRateLimitClaim,
+    AuthChallengeRateLimitOutcome, AuthChallengeRateLimitRepository, AuthChallengeRepository,
+};
 use crate::{DatabaseOptions, PoolOptions, connect};
 
 const TEST_DATABASE_URL: &str = "AF_TEST_DATABASE_URL";
@@ -103,7 +109,102 @@ async fn migration_runner_smoke() -> Result<(), Box<dyn Error>> {
     prepare_legacy_async_claim(&pool).await?;
     prepare_legacy_model_price(&pool).await?;
 
+    let migrations = Migrator::migrations();
+    let binding_migration_index = migrations
+        .iter()
+        .position(|migration| migration.name() == "m20261212_000197_allow_email_binding_challenges")
+        .ok_or("email binding migration must be registered")?;
+    let applied_count = migrations.len()
+        - Migrator::get_pending_migrations(pool.connection())
+            .await?
+            .len();
+    let remaining_before_binding = binding_migration_index
+        .checked_sub(applied_count)
+        .ok_or("email binding migration must still be pending")?;
+    Migrator::up(
+        pool.connection(),
+        Some(<u32 as TryFrom<usize>>::try_from(remaining_before_binding)?),
+    )
+    .await?;
+    let challenges = AuthChallengeRepository::new(pool.clone(), Duration::from_secs(10))?;
+    let rate_limits = AuthChallengeRateLimitRepository::new(pool.clone(), Duration::from_secs(10))?;
+    let target_user = af_domain::UserId::new(9_900_159)?;
+    let subject = [0xa1; 32];
+    let secret = [0xb2; 32];
+    let client = [0xc3; 32];
+    let issued_at = 1_800_000_000;
+    let issue = |purpose| {
+        AuthChallengeIssue::new(
+            purpose,
+            subject,
+            secret,
+            Some(target_user),
+            issued_at,
+            300,
+            60,
+            5,
+        )
+    };
+    let claim = |purpose, attempted_at| {
+        AuthChallengeRateLimitClaim::new(purpose, subject, client, attempted_at, 1, 300)
+    };
+    let consume = |purpose| AuthChallengeConsume::new(purpose, subject, secret, issued_at + 1);
+    let legacy_purpose = AuthChallengePurpose::PasswordReset;
+    assert!(matches!(
+        challenges
+            .issue(issue(legacy_purpose)?)
+            .await
+            .map_err(|error| format!("issue legacy password reset challenge: {error}"))?,
+        AuthChallengeIssueOutcome::Issued(_)
+    ));
+    assert_eq!(
+        rate_limits
+            .claim(claim(legacy_purpose, issued_at)?)
+            .await
+            .map_err(|error| format!("seed legacy password reset rate limit: {error}"))?,
+        AuthChallengeRateLimitOutcome::Allowed
+    );
+
     Migrator::up(pool.connection(), None).await?;
+    let binding_purpose = AuthChallengePurpose::EmailBinding;
+    assert!(matches!(
+        rate_limits
+            .claim(claim(legacy_purpose, issued_at + 1)?)
+            .await
+            .map_err(|error| format!("check legacy password reset rate limit: {error}"))?,
+        AuthChallengeRateLimitOutcome::RateLimited { .. }
+    ));
+    assert_eq!(
+        rate_limits
+            .claim(claim(binding_purpose, issued_at)?)
+            .await
+            .map_err(|error| format!("claim email binding rate limit: {error}"))?,
+        AuthChallengeRateLimitOutcome::Allowed
+    );
+    assert!(matches!(
+        challenges
+            .issue(issue(binding_purpose)?)
+            .await
+            .map_err(|error| format!("issue email binding challenge: {error}"))?,
+        AuthChallengeIssueOutcome::Issued(_)
+    ));
+    for purpose in [legacy_purpose, binding_purpose] {
+        let AuthChallengeConsumeOutcome::Consumed(result) = challenges
+            .consume(consume(purpose)?)
+            .await
+            .map_err(|error| format!("consume {purpose:?} challenge: {error}"))?
+        else {
+            panic!("expected an outstanding challenge for {purpose:?}");
+        };
+        assert_eq!(result.target_user_id(), Some(target_user));
+        assert_eq!(
+            challenges
+                .consume(consume(purpose)?)
+                .await
+                .map_err(|error| format!("check {purpose:?} challenge replay: {error}"))?,
+            AuthChallengeConsumeOutcome::Rejected
+        );
+    }
     for (table, columns) in [
         (
             "upstream_model_policies",

@@ -673,7 +673,7 @@ where
         persisted.as_ref().and_then(|row| row.consumed_at),
     );
 
-    if !matches!((purpose, target_user_id), (1, None) | (2, Some(_)))
+    if !crate::AuthChallengePurpose::accepts_target(purpose, target_user_id.is_some())
         || !(0..=max_attempts).contains(&attempts)
         || !(1..=10).contains(&max_attempts)
         || version < 1

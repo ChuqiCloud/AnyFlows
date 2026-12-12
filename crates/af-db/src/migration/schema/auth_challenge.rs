@@ -7,11 +7,20 @@ use super::{auto_id, nullable_timestamp, table, timestamp};
 
 const REGISTRATION_EMAIL_PURPOSE: i16 = 1;
 const PASSWORD_RESET_PURPOSE: i16 = 2;
+const EMAIL_BINDING_PURPOSE: i16 = 4;
 const MAX_ATTEMPTS: i32 = 10;
 
 /// 创建跨实例认证挑战表；邮箱、验证码和重置令牌明文均不进入数据库。
 pub(in crate::migration) async fn create_auth_challenges(
     manager: &SchemaManager<'_>,
+) -> Result<(), DbErr> {
+    create_auth_challenge_table(manager, auth_challenges::Entity, false).await
+}
+
+pub(in crate::migration) async fn create_auth_challenge_table(
+    manager: &SchemaManager<'_>,
+    table_name: impl IntoTableRef,
+    allow_email_binding: bool,
 ) -> Result<(), DbErr> {
     let mut issued_at = nullable_timestamp(manager, auth_challenges::Column::IssuedAt);
     issued_at.not_null();
@@ -20,7 +29,16 @@ pub(in crate::migration) async fn create_auth_challenges(
     let mut next_send_at = nullable_timestamp(manager, auth_challenges::Column::NextSendAt);
     next_send_at.not_null();
 
-    let mut statement = table(manager, auth_challenges::Entity);
+    let allowed_purposes = if allow_email_binding {
+        &[
+            REGISTRATION_EMAIL_PURPOSE,
+            PASSWORD_RESET_PURPOSE,
+            EMAIL_BINDING_PURPOSE,
+        ][..]
+    } else {
+        &[REGISTRATION_EMAIL_PURPOSE, PASSWORD_RESET_PURPOSE][..]
+    };
+    let mut statement = table(manager, table_name);
     statement
         .col(auto_id(auth_challenges::Column::Id))
         .col(
@@ -76,10 +94,7 @@ pub(in crate::migration) async fn create_auth_challenges(
                 .on_update(ForeignKeyAction::Cascade)
                 .on_delete(ForeignKeyAction::Cascade),
         )
-        .check(
-            Expr::col(auth_challenges::Column::Purpose)
-                .is_in([REGISTRATION_EMAIL_PURPOSE, PASSWORD_RESET_PURPOSE]),
-        )
+        .check(Expr::col(auth_challenges::Column::Purpose).is_in(allowed_purposes.iter().copied()))
         .check(Expr::col(auth_challenges::Column::Attempts).gte(0_i32))
         .check(
             Expr::col(auth_challenges::Column::Attempts)
@@ -112,17 +127,22 @@ pub(in crate::migration) async fn create_auth_challenges(
         .check(hash_format_check(manager.get_database_backend()));
     // MySQL 8.4 禁止 CHECK 引用带级联动作的外键列；该方言由实体与仓储双重校验同一不变量。
     if manager.get_database_backend() != DbBackend::MySql {
-        statement.check(purpose_target_check());
+        statement.check(purpose_target_check(allow_email_binding));
     }
     manager.create_table(statement).await
 }
 
-fn purpose_target_check() -> SimpleExpr {
+fn purpose_target_check(allow_email_binding: bool) -> SimpleExpr {
+    let user_purposes = if allow_email_binding {
+        &[PASSWORD_RESET_PURPOSE, EMAIL_BINDING_PURPOSE][..]
+    } else {
+        &[PASSWORD_RESET_PURPOSE][..]
+    };
     Expr::col(auth_challenges::Column::Purpose)
         .eq(REGISTRATION_EMAIL_PURPOSE)
         .and(Expr::col(auth_challenges::Column::TargetUserId).is_null())
         .or(Expr::col(auth_challenges::Column::Purpose)
-            .eq(PASSWORD_RESET_PURPOSE)
+            .is_in(user_purposes.iter().copied())
             .and(Expr::col(auth_challenges::Column::TargetUserId).is_not_null()))
 }
 

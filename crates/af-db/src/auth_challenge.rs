@@ -55,6 +55,14 @@ impl AuthChallengePurpose {
         }
     }
 
+    pub(crate) const fn accepts_target(purpose: i16, has_target: bool) -> bool {
+        matches!(
+            (purpose, has_target),
+            (REGISTRATION_EMAIL_PURPOSE, false)
+                | (PASSWORD_RESET_PURPOSE | EMAIL_BINDING_PURPOSE, true)
+        )
+    }
+
     fn from_database(value: i16) -> Result<Self, AuthChallengeRepositoryError> {
         match value {
             REGISTRATION_EMAIL_PURPOSE => Ok(Self::RegistrationEmail),
@@ -92,12 +100,7 @@ impl AuthChallengeIssue {
         resend_cooldown_seconds: u64,
         max_attempts: u32,
     ) -> Result<Self, AuthChallengeInputError> {
-        if !matches!(
-            (purpose, target_user_id),
-            (AuthChallengePurpose::RegistrationEmail, None)
-                | (AuthChallengePurpose::PasswordReset, Some(_))
-                | (AuthChallengePurpose::EmailBinding, Some(_))
-        ) {
+        if !AuthChallengePurpose::accepts_target(purpose.to_database(), target_user_id.is_some()) {
             return Err(AuthChallengeInputError::InvalidTarget);
         }
         if !(MIN_AUTH_CHALLENGE_TTL_SECONDS..=MAX_AUTH_CHALLENGE_TTL_SECONDS).contains(&ttl_seconds)
@@ -546,13 +549,7 @@ fn validate_persisted(
     model: &auth_challenges::Model,
 ) -> Result<AuthChallengePurpose, AuthChallengeRepositoryError> {
     let purpose = AuthChallengePurpose::from_database(model.purpose)?;
-    let target_is_valid = matches!(
-        (purpose, model.target_user_id),
-        (AuthChallengePurpose::RegistrationEmail, None)
-            | (AuthChallengePurpose::PasswordReset, Some(_))
-            | (AuthChallengePurpose::EmailBinding, Some(_))
-    );
-    if !target_is_valid
+    if !AuthChallengePurpose::accepts_target(model.purpose, model.target_user_id.is_some())
         || !(0..=model.max_attempts).contains(&model.attempts)
         || !(1..=MAX_AUTH_CHALLENGE_ATTEMPTS as i32).contains(&model.max_attempts)
         || model.version < 1

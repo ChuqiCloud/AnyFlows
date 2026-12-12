@@ -8,6 +8,7 @@ use super::{auto_id, table, timestamp};
 const REGISTRATION_EMAIL_PURPOSE: i16 = 1;
 const PASSWORD_RESET_PURPOSE: i16 = 2;
 const PASSKEY_AUTHENTICATION_PURPOSE: i16 = 3;
+const EMAIL_BINDING_PURPOSE: i16 = 4;
 const SUBJECT_SCOPE: i16 = 1;
 const CLIENT_IP_SCOPE: i16 = 2;
 const MAX_ATTEMPTS: i32 = 100;
@@ -24,7 +25,7 @@ enum TemporaryTable {
 pub(in crate::migration) async fn create_auth_challenge_rate_limits(
     manager: &SchemaManager<'_>,
 ) -> Result<(), DbErr> {
-    create_rate_limit_table(manager, auth_challenge_rate_limits::Entity, false).await?;
+    create_rate_limit_table(manager, auth_challenge_rate_limits::Entity, false, false).await?;
     create_rate_limit_index(manager).await
 }
 
@@ -41,7 +42,7 @@ pub(in crate::migration) async fn rebuild_auth_challenge_rate_limits_for_passkey
     } else {
         (TemporaryTable::Legacy, "auth_challenge_rate_limits_legacy")
     };
-    create_rate_limit_table(manager, temporary_table, include_passkey).await?;
+    create_rate_limit_table(manager, temporary_table, include_passkey, false).await?;
     let quoted = match manager.get_database_backend() {
         DbBackend::MySql => "`",
         DbBackend::Postgres | DbBackend::Sqlite => "\"",
@@ -81,23 +82,22 @@ pub(in crate::migration) async fn rebuild_auth_challenge_rate_limits_for_passkey
     create_rate_limit_index(manager).await
 }
 
-async fn create_rate_limit_table<T>(
+pub(in crate::migration) async fn create_rate_limit_table<T>(
     manager: &SchemaManager<'_>,
     table_name: T,
     include_passkey: bool,
+    allow_email_binding: bool,
 ) -> Result<(), DbErr>
 where
     T: IntoTableRef,
 {
-    let allowed_purposes = if include_passkey {
-        vec![
-            REGISTRATION_EMAIL_PURPOSE,
-            PASSWORD_RESET_PURPOSE,
-            PASSKEY_AUTHENTICATION_PURPOSE,
-        ]
-    } else {
-        vec![REGISTRATION_EMAIL_PURPOSE, PASSWORD_RESET_PURPOSE]
-    };
+    let mut allowed_purposes = vec![REGISTRATION_EMAIL_PURPOSE, PASSWORD_RESET_PURPOSE];
+    if include_passkey {
+        allowed_purposes.push(PASSKEY_AUTHENTICATION_PURPOSE);
+    }
+    if allow_email_binding {
+        allowed_purposes.push(EMAIL_BINDING_PURPOSE);
+    }
     let statement = table(manager, table_name)
         .col(auto_id(auth_challenge_rate_limits::Column::Id))
         .col(
@@ -147,7 +147,9 @@ where
     manager.create_table(statement).await
 }
 
-async fn create_rate_limit_index(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
+pub(in crate::migration) async fn create_rate_limit_index(
+    manager: &SchemaManager<'_>,
+) -> Result<(), DbErr> {
     manager
         .create_index(
             Index::create()
