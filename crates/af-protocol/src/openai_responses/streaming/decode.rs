@@ -133,14 +133,16 @@ impl OpenAiResponsesStreamDecoder {
 
         let value =
             parse_value(frame.data(), super::super::REQUEST_JSON_LIMITS).map_err(map_json_error)?;
-        let event_name = frame
-            .event_name()
-            .ok_or(ParseStreamError::InvalidSequence)?;
         let kind = value
             .as_object()
             .and_then(|event| event.get("type"))
             .and_then(Value::as_str)
             .map(str::to_owned);
+        // SSE 的 event 行可省略。两处都声明类型时仍须一致。
+        let event_name = frame
+            .event_name()
+            .or(kind.as_deref())
+            .ok_or(ParseStreamError::InvalidSequence)?;
         if kind.as_deref().is_some_and(|kind| kind != event_name) {
             return Err(ParseStreamError::InvalidSequence);
         }
@@ -163,7 +165,7 @@ impl OpenAiResponsesStreamDecoder {
         }
         let event: StreamEventWire =
             serde_json::from_value(value.clone()).map_err(|_| ParseStreamError::InvalidValue)?;
-        let verified_item = if event_name == "response.output_item.done" {
+        let verified_item = if kind == "response.output_item.done" {
             // Preserve only the item whose full lifecycle has just passed validation.
             value
                 .as_object()

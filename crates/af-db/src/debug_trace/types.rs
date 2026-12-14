@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, fmt};
+use std::{collections::BTreeMap, fmt};
 
 use af_domain::{
     ClientSimulationBodyPatchResult, ClientSimulationBodyProfile, ClientSimulationProfile,
@@ -706,7 +706,7 @@ impl DebugTraceWrite {
         operation: DebugTraceOperation,
         outcome: DebugTraceOutcome,
         routing_elapsed_ms: i64,
-        attempts: Vec<DebugTraceAttemptWrite>,
+        mut attempts: Vec<DebugTraceAttemptWrite>,
     ) -> Result<Self, DebugTraceWriteError> {
         if !valid_request_id(&request_id)
             || user_id < 1
@@ -718,19 +718,29 @@ impl DebugTraceWrite {
         {
             return Err(DebugTraceWriteError::InvalidInput);
         }
-        let mut indices = BTreeSet::new();
+        // 同一候选在首事件校验失败后可能重试。快照和尝试表共用唯一序号，
+        // 有重试时按报告顺序编号，仍要求相同候选始终绑定同一渠道和凭据。
+        let mut indices = BTreeMap::new();
+        for attempt in &attempts {
+            let target = (attempt.channel_id, attempt.credential_id);
+            if let Some((previous, retry)) =
+                indices.insert(attempt.candidate_index, (target, attempt.retry_decision))
+                && (previous != target || !retry)
+            {
+                return Err(DebugTraceWriteError::InvalidInput);
+            }
+        }
+        if indices.len() != attempts.len() {
+            for (index, attempt) in attempts.iter_mut().enumerate() {
+                attempt.candidate_index =
+                    i16::try_from(index).map_err(|_| DebugTraceWriteError::InvalidInput)?;
+            }
+        }
         let successful = attempts
             .iter()
             .filter(|attempt| attempt.outcome == DebugTraceAttemptOutcome::Succeeded)
             .count();
-        if attempts
-            .iter()
-            .any(|attempt| !indices.insert(attempt.candidate_index))
-            || match outcome {
-                DebugTraceOutcome::Succeeded => successful != 1,
-                DebugTraceOutcome::Failed => successful != 0,
-            }
-        {
+        if successful != usize::from(outcome == DebugTraceOutcome::Succeeded) {
             return Err(DebugTraceWriteError::InvalidInput);
         }
         Ok(Self {

@@ -260,6 +260,11 @@ mod tests {
             assert!(after.get("temperature").is_none());
             assert!(after.get("top_p").is_none());
             assert_eq!(after["model"], "upstream-model");
+            assert!(
+                after["instructions"]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty())
+            );
             assert_eq!(after["input"], before["input"]);
             assert_eq!(after["include"], before["include"]);
             assert_eq!(after["store"], false);

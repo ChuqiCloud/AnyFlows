@@ -80,6 +80,8 @@ pub(crate) struct AdminCredentialResponse {
     /// 仅在 OAuth token 集合成功持久化后单调递增。
     #[schema(minimum = 0)]
     oauth_revision: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    codex_plan: Option<String>,
     #[schema(minimum = 0, required = true)]
     last_used_at: Option<i64>,
     #[schema(minimum = 0)]
@@ -186,6 +188,7 @@ impl AdminCredentialResponse {
             oauth_account_key: credential.oauth_account_key().map(str::to_owned),
             oauth_project_id: credential.oauth_project_id().map(str::to_owned),
             oauth_revision: credential.oauth_revision(),
+            codex_plan: credential.codex_plan().map(str::to_owned),
             last_used_at: credential.last_used_at(),
             created_at: credential.created_at(),
             updated_at: credential.updated_at(),

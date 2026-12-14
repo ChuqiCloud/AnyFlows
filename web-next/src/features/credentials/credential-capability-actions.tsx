@@ -7,7 +7,7 @@ import { capabilityError, useCredentialModels, useRefreshCredentialModels } from
 import { CredentialModelDrawer } from './credential-model-drawer'
 import { CredentialUsageDrawer } from './credential-usage-drawer'
 
-export function CredentialCapabilityActions({ channelId, credentialId, active, disabled }: { channelId: number; credentialId: number; active: boolean; disabled: boolean }) {
+export function CredentialCapabilityActions({ channelId, credentialId, active, disabled, onPlanChange }: { channelId: number; credentialId: number; active: boolean; disabled: boolean; onPlanChange: (plan: string | null) => void }) {
   const { t } = useTranslation()
   const [panel, setPanel] = useState<'models' | 'usage'>()
   const models = useCredentialModels(channelId, credentialId, false)
@@ -20,6 +20,6 @@ export function CredentialCapabilityActions({ channelId, credentialId, active, d
     <SiteTooltip content={t('keyCapabilities.upstreamUsage')}><Button type="button" isIconOnly size="sm" variant="light" aria-label={t('keyCapabilities.upstreamUsage')} isDisabled={disabled} onPress={() => setPanel('usage')}><Gauge className="size-3.5" /></Button></SiteTooltip>
     {refresh.isError ? <span role="alert" className="text-[11px] text-danger">{t(`keyCapabilities.${capabilityError(refresh.error)}`)}</span> : null}
     {active && panel === 'models' ? <CredentialModelDrawer channelId={channelId} credentialId={credentialId} fetchError={refresh.isError ? capabilityError(refresh.error) : undefined} onClose={() => { setPanel(undefined); refresh.reset() }} /> : null}
-    {active && panel === 'usage' ? <CredentialUsageDrawer channelId={channelId} credentialId={credentialId} onClose={() => setPanel(undefined)} /> : null}
+    {active && panel === 'usage' ? <CredentialUsageDrawer channelId={channelId} credentialId={credentialId} onPlanChange={onPlanChange} onClose={() => setPanel(undefined)} /> : null}
   </>
 }

@@ -64,6 +64,7 @@ export function CredentialList(props: CredentialListProps) {
   const selectedItems = catalog.filter((item) => selected.includes(item.id))
   const bulkReady = deleteCatalogQuery.isSuccess && !deleteCatalogQuery.isFetching && (!healthFilter || (healthQuery.isSuccess && healthQuery.data !== null && !healthQuery.isFetching))
   const toggleSelected = (id: number) => setSelected((ids) => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id])
+  const refreshCredentials = () => Promise.all([props.onRefresh(), deleteCatalogQuery.refetch()])
   const removeBatch = async () => {
     if (!batch.length || batch.length > 2048) return
     setBatchPending(true); setBatchError(false)
@@ -72,7 +73,7 @@ export function CredentialList(props: CredentialListProps) {
       setSelected((ids) => ids.filter((id) => !result.deleted.includes(id)))
       setBatch((items) => items.filter((item) => result.failed.includes(item.id)))
       setBatchError(result.failed.length > 0)
-      await Promise.all([props.onRefresh(), deleteCatalogQuery.refetch()])
+      await refreshCredentials()
     } catch { setBatchError(true) } finally { setBatchPending(false) }
   }
 
@@ -107,7 +108,7 @@ export function CredentialList(props: CredentialListProps) {
       <section aria-labelledby="credential-list-title">
         <div className="flex min-h-10 items-center justify-between gap-3 border-b border-[var(--hairline)] pb-2">
           <div><h2 id="credential-list-title" className="text-sm font-semibold">{t('credentials.list.title')}</h2><p className="mt-0.5 text-[0.6875rem] text-muted-foreground">{t('credentials.list.loaded', { count: props.credentials.length })}</p></div>
-          <Button type="button" isIconOnly size="sm" variant="light" aria-label={t('credentials.actions.refresh')} isDisabled={props.refreshing} onClick={() => props.onRefresh()}><RefreshCw className={`size-3.5 ${props.refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /></Button>
+          <Button type="button" isIconOnly size="sm" variant="light" aria-label={t('credentials.actions.refresh')} isDisabled={props.refreshing} onClick={() => void refreshCredentials()}><RefreshCw className={`size-3.5 ${props.refreshing ? 'animate-spin' : ''}`} aria-hidden="true" /></Button>
         </div>
 
 
@@ -143,7 +144,7 @@ export function CredentialList(props: CredentialListProps) {
         {props.loading ? (
           <div className="grid gap-2 py-3" aria-label={t('credentials.list.loading')}>{[0, 1, 2].map((item) => <Skeleton key={item} className="h-24 rounded-xl" />)}</div>
         ) : props.loadError ? (
-          <div role="alert" className="my-3 rounded-xl border border-destructive/25 bg-destructive/8 p-4"><p className="text-xs text-destructive">{t('credentials.errors.load')}</p><Button type="button" size="sm" variant="bordered" className="mt-3" onClick={() => props.onRefresh()}>{t('credentials.actions.retry')}</Button></div>
+          <div role="alert" className="my-3 rounded-xl border border-destructive/25 bg-destructive/8 p-4"><p className="text-xs text-destructive">{t('credentials.errors.load')}</p><Button type="button" size="sm" variant="bordered" className="mt-3" onClick={() => void refreshCredentials()}>{t('credentials.actions.retry')}</Button></div>
         ) : visible.length === 0 ? (
           <div className="grid min-h-48 place-items-center border-b border-[var(--hairline)] text-center"><div><KeyRound className="mx-auto size-5 text-muted-foreground" aria-hidden="true" /><h3 className="mt-3 text-sm font-semibold">{t('credentials.empty.title')}</h3><p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">{t('credentials.empty.description')}</p></div></div>
         ) : (
@@ -163,7 +164,7 @@ export function CredentialList(props: CredentialListProps) {
                 onToggle={(item) => { void toggle(item) }}
                 onEdit={props.onEdit}
                 onDelete={setDeleting}
-                onRefresh={props.onRefresh}
+                onRefresh={refreshCredentials}
               />
             ))}
           </div>

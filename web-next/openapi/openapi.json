@@ -42870,6 +42870,12 @@
             "description": "仅在 OAuth token 集合成功持久化后单调递增。",
             "minimum": 0
           },
+          "codex_plan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "last_used_at": {
             "type": [
               "integer",
@@ -52003,6 +52009,12 @@
             ]
           },
           "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_type": {
             "type": [
               "string",
               "null"

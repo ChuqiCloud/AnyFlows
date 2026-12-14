@@ -20,6 +20,15 @@ use crate::{
     entity::{channels, credentials},
 };
 
+// 套餐按账号归属校验，授权换号不沿用旧套餐，普通令牌轮换不影响展示。
+pub(crate) fn codex_plan_owner(account: &str) -> String {
+    format!("{:x}", Sha256::digest(account.as_bytes()))
+}
+
+pub(crate) fn key_usage_cache_key(channel: ChannelId, credential: CredentialId) -> String {
+    format!("key:{}:{}", channel.get(), credential.get())
+}
+
 mod bindings;
 mod defaults;
 mod snapshots;
@@ -536,7 +545,7 @@ async fn load_target<C: ConnectionTrait>(
         },
     );
     let cache_key = profile.as_ref().map_or_else(
-        || format!("key:{}:{}", channel.get(), credential.get()),
+        || key_usage_cache_key(channel, credential),
         |p| format!("account:{}:{}", p.id, p.version),
     );
     let enabled = channel_row.status == 1

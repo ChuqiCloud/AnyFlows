@@ -955,6 +955,30 @@ fn rejects_data_and_repeated_done_after_terminal_comments() {
 }
 
 #[test]
+fn codex_accepts_data_only_frames_but_rejects_conflicting_event_names() {
+    let mut decoder = OpenAiResponsesStreamDecoder::new();
+    for (kind, value) in [
+        ("response.created", initial_response()),
+        ("response.in_progress", initial_response()),
+        (
+            "response.completed",
+            response("completed", Vec::new(), None, None, None),
+        ),
+    ] {
+        let data = json!({"type":kind,"response":value});
+        decoder
+            .push(format!("data: {data}\n\n").as_bytes())
+            .unwrap();
+    }
+    decoder.finish().unwrap();
+    let mut conflict = OpenAiResponsesStreamDecoder::new();
+    assert_eq!(
+        conflict.push(b"event: codex.rate_limits\ndata: {\"type\":\"response.created\"}\n\n"),
+        Err(ParseStreamError::InvalidSequence)
+    );
+}
+
+#[test]
 fn ignores_rate_limit_metadata_and_missing_sequence_numbers() {
     let mut lifecycle = initial_response();
     lifecycle["frequency_penalty"] = json!(0);

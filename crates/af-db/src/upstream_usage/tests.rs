@@ -25,6 +25,58 @@ async fn fixture() -> UpstreamUsageRepository {
 }
 
 #[tokio::test]
+async fn codex_plan_is_scoped_to_the_account_that_reported_it() {
+    let repo = fixture().await;
+    let channel = ChannelId::new(1).unwrap();
+    let key = CredentialId::new(1).unwrap();
+    repo.pool.connection().execute_unprepared(
+        "UPDATE credentials SET kind='oauth', oauth_provider='codex', oauth_account_key='first' WHERE id=1"
+    ).await.unwrap();
+    let target = repo.target(channel, key).await.unwrap();
+    let now = now_epoch();
+    let lease = repo
+        .claim(&target, "probe".to_owned(), now)
+        .await
+        .unwrap()
+        .unwrap();
+    repo.complete(
+        &target,
+        lease,
+        serde_json::json!({
+            "provider":"codex","source":"codex_usage","plan_type":"plus"
+        }),
+        true,
+        0,
+        now,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    let reader =
+        crate::AdminChannelRepository::new(repo.pool.clone(), Duration::from_secs(2)).unwrap();
+    let crate::AdminCredentialPageOutcome::Found(page) =
+        reader.list_credentials(channel, None, 10).await.unwrap()
+    else {
+        panic!("missing fixture channel")
+    };
+    let (items, _) = page.into_parts();
+    assert_eq!(items[0].codex_plan(), Some("plus"));
+    assert_eq!(items[1].codex_plan(), None);
+    repo.pool
+        .connection()
+        .execute_unprepared("UPDATE credentials SET oauth_account_key='second' WHERE id=1")
+        .await
+        .unwrap();
+    let crate::AdminCredentialLookupOutcome::Found(item) =
+        reader.get_credential(channel, key).await.unwrap()
+    else {
+        panic!("missing fixture key")
+    };
+    assert_eq!(item.codex_plan(), None);
+}
+
+#[tokio::test]
 async fn upstream_usage_shared_profiles_reuse_source_identity_but_keep_key_pause_separate() {
     let repo = fixture().await;
     let profile = repo

@@ -440,6 +440,11 @@ pub(super) fn parse_codex(value: &Value) -> Result<CredentialUsageSnapshot, Usag
     snapshot.scope = Some("window".to_owned());
     snapshot.unit = Some("percent".to_owned());
     snapshot.source = Some("codex_usage".to_owned());
+    snapshot.plan_type = value
+        .get("plan_type")
+        .and_then(Value::as_str)
+        .and_then(af_domain::codex_plan_type)
+        .map(str::to_owned);
     if let Some(limits) = value.get("rate_limit") {
         for name in ["primary_window", "secondary_window"] {
             if let Some(window) = limits.get(name) {

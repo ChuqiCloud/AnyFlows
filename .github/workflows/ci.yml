@@ -799,6 +799,7 @@ jobs:
           done
           cargo test --locked -p af-domain --lib upstream_model_policy
           cargo test --locked -p af-server --lib credential_usage
+          cargo test --locked -p af-adapter -p af-protocol -p af-relay -p af-server -p af-db --lib codex
 
       - name: Run focused personal access token regressions
         if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'

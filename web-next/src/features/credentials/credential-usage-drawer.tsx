@@ -3,18 +3,23 @@ import { RefreshCw, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { capabilityError, useRefreshUpstreamUsage, useUpstreamUsage } from './key-capability-api'
 import { CapabilityError, CapabilityTime } from './key-capability-fields'
+import { CodexPlanBadge } from './codex-plan-badge'
 import { CredentialUsageConfig } from './credential-usage-config'
 
-export function CredentialUsageDrawer({ channelId, credentialId, onClose }: { channelId: number; credentialId: number; onClose: () => void }) {
+export function CredentialUsageDrawer({ channelId, credentialId, onClose, onPlanChange }: { channelId: number; credentialId: number; onClose: () => void; onPlanChange: (plan: string | null) => void }) {
   const { t } = useTranslation()
   const query = useUpstreamUsage(channelId, credentialId)
   const refresh = useRefreshUpstreamUsage(channelId, credentialId)
   const snapshot = query.data
+  const close = () => {
+    if (snapshot?.provider === 'codex' && snapshot.status === 'available') onPlanChange(snapshot.plan_type ?? null)
+    onClose()
+  }
   const scope = snapshot?.scope ?? (snapshot?.windows.length ? 'window' : 'key')
   const unit = snapshot?.unit ?? snapshot?.currency ?? ''
   const forceRefresh = async () => { try { await refresh.mutateAsync() } catch { /* Cached values remain visible with their timestamp. */ } }
-  return <Drawer isOpen size="2xl" onOpenChange={(open) => { if (!open) onClose() }}><DrawerContent className="min-w-0 bg-surface-1 text-foreground"><DrawerHeader className="flex flex-wrap items-center justify-between gap-3 pr-12"><h2 className="text-base font-semibold">{t('keyCapabilities.usageTitle', { id: credentialId })}</h2><div className="flex items-center gap-2"><Button type="button" size="sm" variant="bordered" isLoading={refresh.isPending} onPress={() => void forceRefresh()}><RefreshCw className="size-3.5" />{t('keyCapabilities.refreshUsage')}</Button><Button type="button" isIconOnly size="sm" variant="light" aria-label={t('keyCapabilities.close')} onPress={onClose}><X className="size-4" /></Button></div></DrawerHeader><DrawerBody className="gap-4 pb-6">
-    {query.isPending ? <p role="status" className="text-xs">{t('keyCapabilities.loading')}</p> : query.isError ? <CapabilityError onRetry={() => void query.refetch()} /> : snapshot ? <section className="grid gap-3" aria-label={t('keyCapabilities.usageSnapshot')}><div className="flex flex-wrap items-center gap-2 text-xs"><strong>{t(`keyCapabilities.scope.${scope}`)}</strong>{snapshot.provider ? <span className="text-muted-foreground">{t(`keyCapabilities.providers.${snapshot.provider}`, { defaultValue: snapshot.provider })}</span> : null}{snapshot.stale ? <span className="text-warning">{t('keyCapabilities.stale')}</span> : null}</div>
+  return <Drawer isOpen size="2xl" onOpenChange={(open) => { if (!open) close() }}><DrawerContent className="min-w-0 bg-surface-1 text-foreground"><DrawerHeader className="flex flex-wrap items-center justify-between gap-3 pr-12"><h2 className="text-base font-semibold">{t('keyCapabilities.usageTitle', { id: credentialId })}</h2><div className="flex items-center gap-2"><Button type="button" size="sm" variant="bordered" isLoading={refresh.isPending} onPress={() => void forceRefresh()}><RefreshCw className="size-3.5" />{t('keyCapabilities.refreshUsage')}</Button><Button type="button" isIconOnly size="sm" variant="light" aria-label={t('keyCapabilities.close')} onPress={close}><X className="size-4" /></Button></div></DrawerHeader><DrawerBody className="gap-4 pb-6">
+    {query.isPending ? <p role="status" className="text-xs">{t('keyCapabilities.loading')}</p> : query.isError ? <CapabilityError onRetry={() => void query.refetch()} /> : snapshot ? <section className="grid gap-3" aria-label={t('keyCapabilities.usageSnapshot')}><div className="flex flex-wrap items-center gap-2 text-xs"><strong>{t(`keyCapabilities.scope.${scope}`)}</strong>{snapshot.provider ? <span className="text-muted-foreground">{t(`keyCapabilities.providers.${snapshot.provider}`, { defaultValue: snapshot.provider })}</span> : null}{snapshot.provider === 'codex' ? <CodexPlanBadge plan={snapshot.plan_type} /> : null}{snapshot.stale ? <span className="text-warning">{t('keyCapabilities.stale')}</span> : null}</div>
       {scope === 'account' ? <p className="text-[11px] leading-5 text-muted-foreground">{t('keyCapabilities.sharedHint')}{snapshot.account_ref ? ` · ${snapshot.account_ref}` : ''}</p> : null}
       {snapshot.status !== 'available' ? <p role="status" className="text-xs text-warning">{t(snapshot.status === 'unsupported' ? 'keyCapabilities.unsupportedUsage' : 'keyCapabilities.failedUsage')}</p> : null}
       {snapshot.error_code ? <p role="status" className="text-[11px] leading-5 text-warning">{t(`keyCapabilities.usageError.${snapshot.error_code}`, { defaultValue: t('keyCapabilities.failedUsage') })}</p> : null}
