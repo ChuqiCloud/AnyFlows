@@ -18,7 +18,7 @@ export function CredentialSummary({ credentials }: { credentials: readonly Admin
     const sharedBlocked = isSparkShadowCredential(credential)
       && sparkShadowParentBlocked(parent)
     result.total += 1
-    if (state === 'available' && !sharedBlocked) result.available += 1
+    if ((state === 'available' || state === 'pending') && !sharedBlocked) result.available += 1
     else if (state === 'cooling') result.cooling += 1
     else result.unavailable += 1
     return result

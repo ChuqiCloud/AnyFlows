@@ -15,6 +15,23 @@ pub enum UpstreamUsageProvider {
     None,
 }
 
+/// 仅保留已知的 Codex 套餐标识，未知值不得被推断为免费套餐或直接展示。
+#[must_use]
+pub fn codex_plan_type(value: &str) -> Option<&'static str> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "free" => Some("free"),
+        "go" => Some("go"),
+        "plus" => Some("plus"),
+        "prolite" | "pro_lite" => Some("prolite"),
+        "pro" => Some("pro"),
+        "team" => Some("team"),
+        "business" => Some("business"),
+        "enterprise" => Some("enterprise"),
+        "edu" => Some("edu"),
+        _ => None,
+    }
+}
+
 impl UpstreamUsageProvider {
     pub const fn as_str(self) -> &'static str {
         match self {

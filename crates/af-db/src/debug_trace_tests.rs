@@ -268,6 +268,55 @@ async fn client_simulation_metadata_round_trips_and_corruption_fails_closed()
 }
 
 #[tokio::test]
+async fn codex_retry_keeps_both_attempts_on_the_same_credential() -> Result<(), Box<dyn Error>> {
+    let fixture = fixture().await?;
+    let make = |credential| {
+        DebugTraceWrite::new(
+            "retry-same-key".to_owned(),
+            fixture.user_id,
+            fixture.token_id,
+            fixture.group_id,
+            "gpt-6.2-sol".to_owned(),
+            DebugTraceProtocol::OpenAiResponses,
+            DebugTraceProtocol::OpenAiResponses,
+            DebugTraceOperation::Responses,
+            DebugTraceOutcome::Failed,
+            50,
+            vec![
+                DebugTraceAttemptWrite::failed(
+                    0,
+                    13,
+                    23,
+                    DebugTraceFailureKind::ProtocolError,
+                    None,
+                    true,
+                    25,
+                )?,
+                DebugTraceAttemptWrite::failed(
+                    0,
+                    13,
+                    credential,
+                    DebugTraceFailureKind::ProtocolError,
+                    None,
+                    false,
+                    25,
+                )?,
+            ],
+        )
+    };
+    assert!(make(24).is_err());
+    let trace = fixture.repository.insert(make(23)?).await?;
+    let detail = fixture.repository.detail(trace.id()).await?;
+    assert_eq!(detail.attempts().len(), 2);
+    for (index, attempt) in detail.attempts().iter().enumerate() {
+        assert_eq!(attempt.candidate_index(), i16::try_from(index)?);
+        assert_eq!(attempt.credential_id(), 23);
+        assert_eq!(attempt.retry_decision(), index == 0);
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn duplicate_request_is_rejected_without_orphan_attempts() -> Result<(), Box<dyn Error>> {
     let fixture = fixture().await?;
     fixture

@@ -13,6 +13,7 @@ export type ModelObservation = ModelPolicyConfig & {
 export type UsageSnapshot = {
   status: 'available' | 'unsupported' | 'unavailable'; windows: Array<{ window_seconds: number; used_percent: number; reset_at: number | null }>
   credits_balance: string | null; fetched_at: number | null
+  plan_type?: string | null
   scope?: 'key' | 'account' | 'window'; provider?: string; currency?: string | null; unit?: string | null
   total?: string | null; used?: string | null; remaining?: string | null; unlimited?: boolean
   expires_at?: number | null; reset_at?: number | null; last_success_at?: number | null; last_checked_at?: number | null

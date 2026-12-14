@@ -59,9 +59,15 @@ impl ConversationDecoder {
             Self::Chat(decoder) => decoder
                 .push(bytes)
                 .map_err(|_| UpstreamError::ProtocolError),
-            Self::Responses(decoder) => decoder
-                .push(bytes)
-                .map_err(|_| UpstreamError::ProtocolError),
+            Self::Responses(decoder) => decoder.push(bytes).map_err(|error| {
+                // 首事件预读可能在进入下游转发之前失败。仅记录错误类别和脱敏状态。
+                tracing::warn!(
+                    error_kind = ?error,
+                    decoder_state = ?decoder,
+                    "OpenAI Responses 会话流解码失败"
+                );
+                UpstreamError::ProtocolError
+            }),
             Self::Anthropic(decoder) => decoder
                 .push(bytes)
                 .map_err(|_| UpstreamError::ProtocolError),
@@ -77,10 +83,14 @@ impl ConversationDecoder {
                 .finish()
                 .map(|()| Vec::new())
                 .map_err(|_| UpstreamError::ProtocolError),
-            Self::Responses(decoder) => decoder
-                .finish()
-                .map(|()| Vec::new())
-                .map_err(|_| UpstreamError::ProtocolError),
+            Self::Responses(decoder) => decoder.finish().map(|()| Vec::new()).map_err(|error| {
+                tracing::warn!(
+                    error_kind = ?error,
+                    decoder_state = ?decoder,
+                    "OpenAI Responses 会话流终态校验失败"
+                );
+                UpstreamError::ProtocolError
+            }),
             Self::Anthropic(decoder) => decoder
                 .finish()
                 .map(|()| Vec::new())

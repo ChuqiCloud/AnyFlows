@@ -61,6 +61,7 @@ pub struct AdminCredentialRecord {
     oauth_account_key: Option<String>,
     oauth_project_id: Option<String>,
     oauth_revision: i64,
+    codex_plan: Option<&'static str>,
     last_used_at: Option<i64>,
     created_at: i64,
     updated_at: i64,
@@ -102,6 +103,12 @@ impl AdminCredentialRecord {
             updated_at: model.updated_at,
         }
         .validate()
+    }
+
+    /// 最近一次同账号官方额度快照确认的套餐。
+    #[must_use]
+    pub const fn codex_plan(&self) -> Option<&'static str> {
+        self.codex_plan
     }
 
     /// 返回凭据主键。
@@ -416,7 +423,7 @@ impl AdminChannelRepository {
         if has_more {
             results.truncate(limit);
         }
-        let credentials = results
+        let mut credentials = results
             .iter()
             .map(AdminCredentialRow::try_from_query_result)
             .map(|row| row.map_err(|_| internal_invariant()))
@@ -424,6 +431,7 @@ impl AdminChannelRepository {
             .into_iter()
             .map(AdminCredentialRow::validate)
             .collect::<Result<Vec<_>, _>>()?;
+        self.attach_codex_plans(&mut credentials).await?;
         let next_cursor = has_more
             .then(|| credentials.last().map(AdminCredentialRecord::credential_id))
             .flatten();
@@ -454,12 +462,65 @@ impl AdminChannelRepository {
                     &results.pop().ok_or_else(internal_invariant)?,
                 )
                 .map_err(|_| internal_invariant())?;
-                Ok(AdminCredentialLookupOutcome::Found(Box::new(
-                    row.validate()?,
-                )))
+                let mut record = row.validate()?;
+                self.attach_codex_plans(std::slice::from_mut(&mut record))
+                    .await?;
+                Ok(AdminCredentialLookupOutcome::Found(Box::new(record)))
             }
             _ => Err(internal_invariant()),
         }
+    }
+
+    // 每页一次查询，只读本地快照。不能在账号列表触发逐个上游额度查询。
+    async fn attach_codex_plans(
+        &self,
+        records: &mut [AdminCredentialRecord],
+    ) -> Result<(), AdminChannelRepositoryError> {
+        let mut accounts = std::collections::BTreeMap::new();
+        for record in records {
+            if record.kind == CredentialKind::Oauth
+                && !record.oauth_token_pending
+                && record.parent_id.is_none()
+                && record.oauth_provider() == Some("codex")
+                && let Some(account) = record.oauth_account_key().filter(|id| !id.is_empty())
+            {
+                let owner = crate::upstream_usage::codex_plan_owner(account);
+                let key = crate::upstream_usage::key_usage_cache_key(
+                    record.channel_id,
+                    record.credential_id,
+                );
+                accounts.insert(key, (owner, record));
+            }
+        }
+        if accounts.is_empty() {
+            return Ok(());
+        }
+        let query = Query::select()
+            .columns(["cache_key", "snapshot_json"].map(Alias::new))
+            .from(Alias::new("upstream_usage_snapshots"))
+            .and_where(Expr::col(Alias::new("cache_key")).is_in(accounts.keys().cloned()))
+            .and_where(Expr::col(Alias::new("last_success_at")).is_not_null())
+            .to_owned();
+        for row in self.query_with_timeout(query).await? {
+            let key: String = row
+                .try_get("", "cache_key")
+                .map_err(|_| internal_invariant())?;
+            let data: Option<String> = row
+                .try_get("", "snapshot_json")
+                .map_err(|_| internal_invariant())?;
+            if let Some((owner, record)) = accounts.remove(&key)
+                && let Some(json) =
+                    data.and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                && json["source"] == "codex_usage"
+                && json["provider"] == "codex"
+                && json["plan_owner"].as_str() == Some(owner.as_str())
+            {
+                record.codex_plan = json["plan_type"]
+                    .as_str()
+                    .and_then(af_domain::codex_plan_type);
+            }
+        }
+        Ok(())
     }
 
     async fn channel_exists(
@@ -619,6 +680,7 @@ impl AdminCredentialRow {
             oauth_account_key: self.oauth_account_key,
             oauth_project_id: self.oauth_project_id,
             oauth_revision: self.oauth_revision,
+            codex_plan: None,
             last_used_at,
             created_at,
             updated_at,

@@ -20,6 +20,7 @@ import {
   isSparkShadowCredential,
   sparkShadowParentBlocked,
 } from './credential-model'
+import { CodexPlanBadge } from './codex-plan-badge'
 import { CredentialOAuthConnection } from './credential-oauth-connection'
 
 const stateStyles = {
@@ -82,7 +83,9 @@ export function CredentialItem({ selected, onSelect, health, channelType, creden
     setUsageOpen(true)
     setUsageLoading(true)
     try {
-      setUsage(await getAdminCredentialUsage(credential.channel_id, credential.id))
+      const snapshot = await getAdminCredentialUsage(credential.channel_id, credential.id)
+      setUsage(snapshot)
+      if (snapshot.status === 'available' && (snapshot.plan_type ?? null) !== (credential.codex_plan ?? null)) void onRefresh()
     } catch {
       setUsage({ status: 'unavailable', windows: [], credits_balance: null, fetched_at: null })
     } finally {
@@ -104,6 +107,7 @@ export function CredentialItem({ selected, onSelect, health, channelType, creden
             {health && (health.cooling || health.weight_multiplier_micros < 1_000_000) ? <Badge className="border-transparent bg-warning/10 text-warning">{t('credentials.health.reduced', { percent: Math.round(health.weight_multiplier_micros / 10_000) })}</Badge> : null}
             {parentBlocked ? <Badge className="border-transparent bg-destructive/10 text-destructive">{t('credentials.runtime.parentBlocked')}</Badge> : null}
             {isOAuth ? <Badge className="max-w-48 truncate">{credential.oauth_provider ?? t('credentials.oauth.unbound')}</Badge> : null}
+            {isOAuth && credential.oauth_provider === 'codex' && !credential.oauth_token_pending ? <CodexPlanBadge plan={credential.codex_plan} /> : null}
           </div>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-muted-foreground tabular-nums">
             <span>{t('credentials.item.priorityWeight', { priority: credential.priority, weight: credential.weight })}</span>

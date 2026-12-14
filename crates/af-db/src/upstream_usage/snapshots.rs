@@ -133,7 +133,7 @@ impl UpstreamUsageRepository {
         &self,
         target: &UpstreamUsageTarget,
         lease: UpstreamUsageLease,
-        value: Value,
+        mut value: Value,
         success: bool,
         failures: i32,
         now: i64,
@@ -180,6 +180,14 @@ impl UpstreamUsageRepository {
                 != target.identity
             {
                 return Ok(false);
+            }
+            // 仅写入内部快照，HTTP 层只序列化已声明的用量字段。
+            if target.oauth_provider.as_deref() == Some("codex")
+                && target.profile.is_none()
+                && let Some(account) = target.oauth_account_key.as_deref()
+                && value.get("plan_type").is_some_and(Value::is_string)
+            {
+                value["plan_owner"] = Value::String(codex_plan_owner(account));
             }
             let retry = if success {
                 30

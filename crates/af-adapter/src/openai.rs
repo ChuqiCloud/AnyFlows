@@ -34,8 +34,8 @@ impl OpenAiAdaptor {
     pub const DEFAULT_BASE_URL: &'static str = "https://api.openai.com";
     /// ChatGPT/Codex OAuth 使用的内部 Responses 根地址。
     pub const CODEX_OAUTH_BASE_URL: &'static str = "https://chatgpt.com";
-    /// Codex backend 要求的客户端版本查询参数。
-    pub const CODEX_CLIENT_VERSION: &'static str = "0.146.0";
+    /// 模型目录按客户端兼容版本返回，随 Codex 协议适配一起更新。
+    pub const CODEX_CLIENT_VERSION: &'static str = "0.177.4";
     /// Audio multipart 使用的固定高熵边界；编码器会拒绝正文中的碰撞。
     pub const AUDIO_MULTIPART_BOUNDARY: &'static str =
         "anyflows-audio-6f4d2e1c9b8a7350d4e6f1a2c3b5d798";
@@ -310,6 +310,7 @@ impl Adaptor for OpenAiAdaptor {
             object.remove("stream");
             object.remove("store");
         } else if target.ends_with("/responses") {
+            normalize_codex_input(object)?;
             // The Codex backend only exposes Responses as SSE, including when the
             // client requested a full JSON response. The relay aggregates it later.
             object.insert("stream".to_owned(), serde_json::Value::Bool(true));
@@ -325,6 +326,31 @@ impl Adaptor for OpenAiAdaptor {
             .and_then(|request| request.with_response_body_limit(response_body_limit))
             .map(|request| request.with_response_mode(response_mode))
     }
+}
+
+/// 仅用于 Codex 的普通 Responses。重建请求时开发者指令已在 input 中，
+/// 保留原有角色、顺序与工具结果，不把用户内容提升为顶层指令。
+fn normalize_codex_input(
+    object: &mut serde_json::Map<String, serde_json::Value>,
+) -> AdaptorResult<()> {
+    use serde_json::{Value, json};
+
+    let needs_instructions = match object.get("instructions") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(text)) => text.trim().is_empty(),
+        _ => return Err(AdaptorError::InvalidTaskRequest),
+    };
+    if needs_instructions {
+        object.insert(
+            "instructions".to_owned(),
+            json!("You are a helpful assistant."),
+        );
+    }
+    if let Some(input @ Value::String(_)) = object.get_mut("input") {
+        let text = input.take();
+        *input = json!([{"role":"user","content":[{"type":"input_text","text":text}]}]);
+    }
+    Ok(())
 }
 
 impl fmt::Debug for OpenAiAdaptor {
@@ -564,6 +590,25 @@ mod tests {
             assert_eq!(request.headers()["authorization"], "Bearer oauth-test");
             assert_eq!(request.headers()["chatgpt-account-id"], "account-test");
         }
+    }
+
+    #[test]
+    fn codex_minimal_request_keeps_user_input_separate_from_instructions() {
+        use serde_json::json;
+        for mut body in [
+            json!({"input":"ping"}),
+            json!({"input":"ping","instructions":"  "}),
+            json!({"input":"ping","instructions":null}),
+        ] {
+            super::normalize_codex_input(body.as_object_mut().unwrap()).unwrap();
+            assert_eq!(body["instructions"], "You are a helpful assistant.");
+            assert_eq!(
+                body["input"],
+                json!([{"role":"user","content":[{"type":"input_text","text":"ping"}]}])
+            );
+        }
+        let mut bad = json!({"instructions": {}, "input": []});
+        assert!(super::normalize_codex_input(bad.as_object_mut().unwrap()).is_err());
     }
 
     #[tokio::test]

@@ -383,6 +383,7 @@ export type AdminCredential = {
     oauth_account_key: string | null;
     oauth_project_id: string | null;
     oauth_revision: number;
+    codex_plan?: string | null;
     last_used_at: number | null;
     created_at: number;
     updated_at: number;
@@ -1907,6 +1908,7 @@ export type CredentialUsageSnapshot = {
     fetched_at?: number | null;
     scope?: string | null;
     provider?: string | null;
+    plan_type?: string | null;
     currency?: string | null;
     unit?: string | null;
     total?: string | null;

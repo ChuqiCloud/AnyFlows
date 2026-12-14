@@ -19,6 +19,7 @@ import {
   isSparkShadowCredential,
   sparkShadowParentBlocked,
 } from './credential-model'
+import { CodexPlanBadge } from './codex-plan-badge'
 import { CredentialOAuthConnection } from './credential-oauth-connection'
 
 const stateStyles = {
@@ -81,6 +82,7 @@ export function CredentialItem({ selected, onSelect, health, channelType, creden
             {health && (health.cooling || health.weight_multiplier_micros < 1_000_000) ? <Chip className="bg-warning/10 text-warning" size="sm" variant="flat">{t('credentials.health.reduced', { percent: Math.round(health.weight_multiplier_micros / 10_000) })}</Chip> : null}
             {parentBlocked ? <Chip className="bg-destructive/10 text-destructive" size="sm" variant="flat">{t('credentials.runtime.parentBlocked')}</Chip> : null}
             {isOAuth ? <Chip className="max-w-48 truncate" size="sm" variant="flat">{credential.oauth_provider ?? t('credentials.oauth.unbound')}</Chip> : null}
+            {isOAuth && credential.oauth_provider === 'codex' && !credential.oauth_token_pending ? <CodexPlanBadge plan={credential.codex_plan} /> : null}
           </div>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-muted-foreground tabular-nums">
             <span>{t('credentials.item.priorityWeight', { priority: credential.priority, weight: credential.weight })}</span>
@@ -108,7 +110,9 @@ export function CredentialItem({ selected, onSelect, health, channelType, creden
           </p>
         </div>
         <div className="col-start-2 flex flex-wrap items-center justify-end gap-1 sm:col-start-3">
-          <CredentialCapabilityActions channelId={credential.channel_id} credentialId={credential.id} active={active} disabled={pending || oauthOpen || credential.oauth_token_pending} />
+          <CredentialCapabilityActions channelId={credential.channel_id} credentialId={credential.id} active={active} onPlanChange={(plan) => {
+            if (isOAuth && credential.oauth_provider === 'codex' && plan !== (credential.codex_plan ?? null)) void onRefresh()
+          }} disabled={pending || oauthOpen || credential.oauth_token_pending} />
           {isOAuth ? <IconAction label={t(credential.oauth_token_pending ? 'credentials.actions.connect' : credential.oauth_provider ? 'credentials.actions.reauthorize' : 'credentials.actions.connect')} aria-expanded={oauthOpen} onClick={() => setOAuthOpen((current) => !current)}><Link2 className="size-3.5" aria-hidden="true" /></IconAction> : null}
           <IconAction label={t(credential.status === 'enabled' ? 'credentials.actions.disable' : 'credentials.actions.enable')} disabled={pending || oauthOpen || !canToggle} onClick={() => onToggle(credential)}>{pending ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <Power className="size-3.5" aria-hidden="true" />}</IconAction>
           <IconAction label={t('credentials.actions.edit')} disabled={pending || oauthOpen || !writableKind} onClick={() => onEdit(credential)}><Pencil className="size-3.5" aria-hidden="true" /></IconAction>

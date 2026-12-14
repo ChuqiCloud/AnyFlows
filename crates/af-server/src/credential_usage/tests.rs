@@ -17,6 +17,33 @@ fn upstream_usage_codex_windows_preserve_unknown_and_do_not_expose_private_field
 }
 
 #[test]
+fn codex_plan_uses_only_explicit_known_subscription_types() {
+    for (name, expected) in [
+        ("free", Some("free")),
+        (" Plus ", Some("plus")),
+        ("pro", Some("pro")),
+        ("prolite", Some("prolite")),
+        ("enterprise", Some("enterprise")),
+        ("private@example.invalid", None),
+    ] {
+        let data = serde_json::json!({"plan_type":name, "credits":{"balance":"0"}});
+        let snapshot = transport::parse_codex(&data).unwrap();
+        assert_eq!(snapshot.plan_type.as_deref(), expected);
+        assert!(
+            !serde_json::to_string(&snapshot)
+                .unwrap()
+                .contains("private@")
+        );
+    }
+    assert!(
+        transport::parse_codex(&serde_json::json!({"credits":{"balance":"0"}}))
+            .unwrap()
+            .plan_type
+            .is_none()
+    );
+}
+
+#[test]
 fn upstream_usage_management_urls_keep_prefix_and_strip_only_known_inference_suffix() {
     for (base, expected) in [
         (

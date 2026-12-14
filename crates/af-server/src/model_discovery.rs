@@ -281,21 +281,7 @@ async fn discover_openai(
     if context.is_codex_oauth() {
         let wire = serde_json::from_slice::<CodexModelsWire>(&body)
             .map_err(|_| UpstreamModelDiscoveryError::InvalidResponse)?;
-        return collect_models(
-            wire.models
-                .into_iter()
-                .filter(|model| model.visibility.as_deref().unwrap_or("list") != "hide")
-                .map(|model| DiscoveredEvidence {
-                    upstream_model: model.slug,
-                    display_name: normalize_optional_text(model.display_name),
-                    description: normalize_optional_text(model.description),
-                    context_window: model.context_window,
-                    input_token_limit: None,
-                    output_token_limit: None,
-                    supported_methods: Vec::new(),
-                }),
-            reverse,
-        );
+        return collect_codex_models(wire, reverse);
     }
     let wire = serde_json::from_slice::<OpenAiModelsWire>(&body)
         .map_err(|_| UpstreamModelDiscoveryError::InvalidResponse)?;
@@ -309,6 +295,27 @@ async fn discover_openai(
             output_token_limit: None,
             supported_methods: Vec::new(),
         }),
+        reverse,
+    )
+}
+
+fn collect_codex_models(
+    wire: CodexModelsWire,
+    reverse: &BTreeMap<String, String>,
+) -> Result<Vec<DiscoveredModelRecord>, UpstreamModelDiscoveryError> {
+    collect_models(
+        wire.models
+            .into_iter()
+            .filter(|model| model.visibility.as_deref().unwrap_or("list") != "hide")
+            .map(|model| DiscoveredEvidence {
+                upstream_model: model.slug,
+                display_name: normalize_optional_text(model.display_name),
+                description: normalize_optional_text(model.description),
+                context_window: model.context_window,
+                input_token_limit: None,
+                output_token_limit: None,
+                supported_methods: Vec::new(),
+            }),
         reverse,
     )
 }
@@ -812,7 +819,7 @@ mod tests {
             openai_models_url(&context, OpenAiAdaptor::DEFAULT_BASE_URL)
                 .unwrap()
                 .as_str(),
-            "https://chatgpt.com/backend-api/codex/models?client_version=0.146.0"
+            "https://chatgpt.com/backend-api/codex/models?client_version=0.177.4"
         );
     }
 
@@ -827,27 +834,15 @@ mod tests {
                     "context_window": 200000,
                     "visibility": "list"
                 },
+                {"slug": "gpt-6.2-sol", "context_window": 1050000, "visibility": "list"},
                 {"slug": "gpt-reserve", "visibility": "hide"}
             ]
         }))
         .unwrap();
-        let models = collect_models(
-            wire.models
-                .into_iter()
-                .filter(|model| model.visibility.as_deref().unwrap_or("list") != "hide")
-                .map(|model| DiscoveredEvidence {
-                    upstream_model: model.slug,
-                    display_name: normalize_optional_text(model.display_name),
-                    description: normalize_optional_text(model.description),
-                    context_window: model.context_window,
-                    input_token_limit: None,
-                    output_token_limit: None,
-                    supported_methods: Vec::new(),
-                }),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        assert_eq!(models.len(), 1);
+        let models = collect_codex_models(wire, &BTreeMap::new()).unwrap();
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[0].upstream_model(), "gpt-5.6-luna");
+        assert_eq!(models[1].upstream_model(), "gpt-6.2-sol");
         assert!(format!("{:?}", models[0]).contains("has_context_window_hint: true"));
     }
 

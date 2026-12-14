@@ -64,6 +64,7 @@ let profileFailures = 1
 let model11Failures = 1
 let model13Failures = 1
 let usageRefreshes = 0
+let codexPlan = 'plus'
 let coverageFailures = 1
 let catalogPages = 0
 let channel = {
@@ -89,7 +90,7 @@ try {
     import { ChannelModelPage } from './src/features/channels/channel-model-page';
     import './src/index.css'; import './src/i18n';
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } } });
-    const credentials = [11, 12, 13].map(id => ({ id, channel_id: 7, kind: 'api_key', status: id === 12 ? 'disabled' : 'enabled', schedulable: true, priority: 0, weight: 10, concurrency: null, oauth_token_pending: false, parent_id: null, quota_dimension: 'global', last_used_at: null, rate_limited_at: null, rate_limit_reset_at: null, overload_until: null, temp_unschedulable_until: null }));
+    const credentials = [11, 12, 13].map(id => ({ id, channel_id: 7, kind: id === 13 ? 'oauth' : 'api_key', oauth_provider: id === 13 ? 'codex' : null, codex_plan: id === 13 ? 'plus' : null, status: id === 12 ? 'disabled' : 'enabled', schedulable: true, priority: 0, weight: 10, concurrency: null, oauth_token_pending: false, parent_id: null, quota_dimension: 'global', last_used_at: null, rate_limited_at: null, rate_limit_reset_at: null, overload_until: null, temp_unschedulable_until: null }));
     function Fixture() { const [view, setView] = useState('keys'); return <HeroUIProvider><QueryClientProvider client={client}><main className="mx-auto max-w-5xl p-4"><nav><button onClick={() => setView('keys')}>keys</button><button onClick={() => setView('channel')}>channel</button></nav>{view === 'keys' ? <CredentialList channel={{id:7,type:'openai',protocol:'openai_chat',provider:'openai',name:'Fixture'}} credentials={credentials} loading={false} loadError={false} refreshing={false} refreshError={false} loadingMore={false} hasNextPage={false} active onRefresh={async () => {}} onLoadMore={async () => {}} onEdit={() => {}} /> : <ChannelModelPage channelId={7} />}</main></QueryClientProvider></HeroUIProvider> }
     createRoot(document.getElementById('root')).render(<Fixture />);
   `)
@@ -135,7 +136,7 @@ try {
     if (path === '/api/admin/channels/7/credentials') {
       const after = new URL(request.url()).searchParams.get('after')
       catalogPages += 1
-      return respond({ credentials: (after ? [13] : [11, 12]).map(id => ({ id, channel_id: 7, kind: 'api_key', status: id === 12 ? 'disabled' : 'enabled', schedulable: true, priority: 0, weight: 10, concurrency: null, parent_id: null, quota_dimension: 'global', last_used_at: null, oauth_token_pending: false })), next_cursor: after ? null : 12 })
+      return respond({ credentials: (after ? [13] : [11, 12]).map(id => ({ id, channel_id: 7, kind: id === 13 ? 'oauth' : 'api_key', oauth_provider: id === 13 ? 'codex' : null, codex_plan: id === 13 ? codexPlan : null, status: id === 12 ? 'disabled' : 'enabled', schedulable: true, priority: 0, weight: 10, concurrency: null, parent_id: null, quota_dimension: 'global', last_used_at: null, oauth_token_pending: false })), next_cursor: after ? null : 12 })
     }
     if (path.endsWith('/credentials/health')) return respond({ available: true, credentials: [] })
     const target = path.match(/\/credentials\/(\d+)\//)?.[1] ?? 'channel'
@@ -169,7 +170,10 @@ try {
     }
     if (path.endsWith('/usage/refresh')) { usageRefreshes += 1; return respond({ ...usage, status: usageRefreshes === 1 ? 'unavailable' : 'available', stale: usageRefreshes === 1, error_code: usageRefreshes === 1 ? 'upstream_rate_limited' : null }) }
     if (path.endsWith('/usage')) {
-      if (target === '13') return respond({ ...usage, scope: 'window', provider: 'codex', currency: null, remaining: null, used: null, windows: [{ window_seconds: 18000, used_percent: 25, reset_at: 1700010000 }], credits_balance: '7.5' })
+      if (target === '13') {
+        codexPlan = 'pro'
+        return respond({ ...usage, scope: 'window', provider: 'codex', plan_type: codexPlan, currency: null, remaining: null, used: null, windows: [{ window_seconds: 18000, used_percent: 25, reset_at: 1700010000 }], credits_balance: '7.5' })
+      }
       if (configs.get(target)?.provider === 'none') return respond({ ...usage, scope: 'key', status: 'unsupported', currency: null, remaining: null, used: null, total: null })
       return respond(usage)
     }
@@ -191,6 +195,8 @@ try {
   await page.goto(`${origin}/.key-capabilities-smoke.html`)
   const keyRow = id => page.locator('article').filter({ has: page.getByRole('heading', { name: `#${id}`, exact: true }) })
   const dialog = () => page.getByRole('dialog').last()
+  await keyRow(13).getByText('Plus', { exact: true }).waitFor()
+  assert.equal(await keyRow(11).getByText('Plus', { exact: true }).count(), 0)
   const saveModelPolicy = async () => {
     const done = page.waitForResponse(response => response.url().endsWith('/model-policy') && response.request().method() === 'PUT' && response.status() === 200)
     await dialog().getByRole('button', { name: label('savePolicy'), exact: true }).click()
@@ -279,9 +285,11 @@ try {
   await dialog().getByRole('button', { name: label('close'), exact: true }).click(); await dialog().waitFor({ state: 'hidden' })
   await keyRow(13).getByRole('button', { name: label('upstreamUsage'), exact: true }).click()
   await dialog().locator('strong').getByText(label('scope.window'), { exact: true }).waitFor()
+  await dialog().getByText('Pro', { exact: true }).waitFor()
   await dialog().getByText('25.0%', { exact: false }).waitFor()
   await dialog().getByText('7.5', { exact: true }).waitFor()
   await dialog().getByRole('button', { name: label('close'), exact: true }).click(); await dialog().waitFor({ state: 'hidden' })
+  await keyRow(13).getByText('Pro', { exact: true }).waitFor()
   await page.getByRole('button', { name: label('channelUsageDefaults'), exact: true }).click()
   await dialog().getByText(label('channelUsageHint'), { exact: true }).waitFor()
   await dialog().getByRole('combobox', { name: label('provider'), exact: true }).selectOption('none')

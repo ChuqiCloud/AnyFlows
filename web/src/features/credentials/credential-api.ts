@@ -29,6 +29,7 @@ export type AdminCredentialImportResult = AdminCredentialImportResponse
 export type CredentialUsageSnapshot = {
   status: 'available' | 'unsupported' | 'unavailable'
   windows: Array<{ window_seconds: number; used_percent: number; reset_at: number | null }>
+  plan_type?: string | null
   credits_balance: string | null
   fetched_at: number | null
 }

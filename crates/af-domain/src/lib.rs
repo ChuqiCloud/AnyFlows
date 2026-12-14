@@ -52,7 +52,7 @@ pub use upstream_model_policy::{
 };
 pub use upstream_usage::{
     UpstreamUsageConfig, UpstreamUsageError, UpstreamUsageProfile, UpstreamUsageProfileWrite,
-    UpstreamUsageProvider, UpstreamUsageScope, validate_upstream_usage_amount,
+    UpstreamUsageProvider, UpstreamUsageScope, codex_plan_type, validate_upstream_usage_amount,
     validate_upstream_usage_currency,
 };
 mod user_routing;

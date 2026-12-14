@@ -95,6 +95,7 @@ pub struct AdminCredential {
     oauth_account_key: Option<String>,
     oauth_project_id: Option<String>,
     oauth_revision: i64,
+    codex_plan: Option<&'static str>,
     last_used_at: Option<i64>,
     created_at: i64,
     updated_at: i64,
@@ -162,6 +163,7 @@ impl AdminCredential {
             oauth_account_key,
             oauth_project_id,
             oauth_revision,
+            codex_plan: None,
             last_used_at,
             created_at,
             updated_at,
@@ -324,10 +326,16 @@ impl AdminCredential {
         self.updated_at
     }
 
+    /// 最近一次同账号官方额度快照确认的套餐。
+    #[must_use]
+    pub const fn codex_plan(&self) -> Option<&'static str> {
+        self.codex_plan
+    }
+
     pub(crate) fn from_record(
         record: AdminCredentialRecord,
     ) -> Result<Self, AdminChannelReadError> {
-        Ok(Self::from_parts(
+        let mut credential = Self::from_parts(
             record.credential_id(),
             record.channel_id(),
             record.kind(),
@@ -360,7 +368,9 @@ impl AdminCredential {
             record.last_used_at(),
             record.created_at(),
             record.updated_at(),
-        ))
+        );
+        credential.codex_plan = record.codex_plan();
+        Ok(credential)
     }
 }
 
