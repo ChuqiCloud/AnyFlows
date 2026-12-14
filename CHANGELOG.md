@@ -1,3 +1,27 @@
+## 0.3.0-rc.3 - 2026-12-14
+
+### 新增
+
+- Codex 账号列表和上游额度面板新增彩色套餐徽章，显示 Free、Plus、Pro 等套餐。切换账号后不会沿用原账号的徽章，未识别的套餐留空。([#180](https://github.com/ChuqiCloud/AnyFlows/pull/180))
+
+### 改进
+
+- 首页移除产品截图，修复浅色模式下部分区域始终显示深色背景的问题。([#178](https://github.com/ChuqiCloud/AnyFlows/pull/178))
+
+### 修复
+
+- 更新 Codex 查询模型目录时使用的客户端版本，按上游返回的可见性列出模型。兼容缺少顶层指令的 Responses 请求，以及仅在数据中声明事件类型的流式响应。([#180](https://github.com/ChuqiCloud/AnyFlows/pull/180))
+- 修复同一账号重试时调试追踪记录丢失的问题，并修正可调度账号处于「待首次使用」状态时的统计。([#180](https://github.com/ChuqiCloud/AnyFlows/pull/180))
+- 修复绑定邮箱时验证码无法发送或提交后校验失败的问题。([#177](https://github.com/ChuqiCloud/AnyFlows/pull/177))
+- 补齐控制台侧栏的「我的工单」和管理员「工单管理」入口。([#179](https://github.com/ChuqiCloud/AnyFlows/pull/179))
+
+### 升级与兼容
+
+- 升级前请备份数据库、配置和计费 WAL。首次启动会更新验证码和发送频率限制表的用途约束。存在邮箱绑定验证码或对应限流记录时，数据库不允许回退这项迁移。([#177](https://github.com/ChuqiCloud/AnyFlows/pull/177))
+- 已有 Codex 账号可重新从上游获取模型，并在「上游额度」中刷新套餐信息。实际可用模型和套餐以上游账号返回的结果为准。([#180](https://github.com/ChuqiCloud/AnyFlows/pull/180))
+
+完整变更：[v0.3.0-rc.2...v0.3.0-rc.3](https://github.com/ChuqiCloud/AnyFlows/compare/v0.3.0-rc.2...v0.3.0-rc.3)。
+
 ## 0.3.0-rc.2 - 2026-12-12
 
 ### 新增
