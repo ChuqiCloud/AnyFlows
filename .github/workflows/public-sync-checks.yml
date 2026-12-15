@@ -8,6 +8,7 @@ on:
       - tools/ci/check-workflow-actions.py
       - tools/ci/*container-test-runner.sh
       - tools/ci/run-cache-redis-test.sh
+      - tools/ci/run-db-migration-test.sh
       - tools/repository/**
       - tools/ci/test-public-core-export.sh
       - tools/ci/verify-public-core-boundary.py
@@ -23,6 +24,7 @@ on:
       - tools/ci/check-workflow-actions.py
       - tools/ci/*container-test-runner.sh
       - tools/ci/run-cache-redis-test.sh
+      - tools/ci/run-db-migration-test.sh
       - tools/repository/**
       - tools/ci/test-public-core-export.sh
       - tools/ci/verify-public-core-boundary.py
@@ -66,7 +68,7 @@ jobs:
 
       - name: Check container test entry points
         run: |
-          for script in tools/ci/container-test-runner.sh tools/ci/run-cache-redis-test.sh; do
+          for script in tools/ci/container-test-runner.sh tools/ci/run-cache-redis-test.sh tools/ci/run-db-migration-test.sh; do
             bash -n "$script"
           done
           bash tools/ci/test-container-test-runner.sh

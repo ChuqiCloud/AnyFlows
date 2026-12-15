@@ -52,6 +52,7 @@ jobs:
           - { runner: macos-15-intel, target: x86_64-apple-darwin, binary: af-server, launcher: anyflows-launcher, triplet: unused }
           - { runner: macos-15, target: aarch64-apple-darwin, binary: af-server, launcher: anyflows-launcher, triplet: unused }
     runs-on: ${{ matrix.runner }}
+    container: ${{ startsWith(matrix.runner, 'ubuntu-') && 'docker.io/library/rust:1.97.1-bookworm@sha256:77fac8b98f9f46062bb680b6d25d5bcaabfc400143952ebc572e924bcbedc3fa' || '' }}
     timeout-minutes: 120
     defaults:
       run:
@@ -124,6 +125,13 @@ jobs:
             echo "VCPKGRS_TRIPLET=${{ matrix.triplet }}" >> "$GITHUB_ENV"
             echo "OPENSSL_STATIC=1" >> "$GITHUB_ENV"
           fi
+      - name: Prepare Python for Linux packaging
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v python3 >/dev/null; then
+            apt-get update
+            apt-get install -y --no-install-recommends python3
+          fi
       - name: Build embedded Next frontend
         run: |
           corepack enable
@@ -143,7 +151,9 @@ jobs:
         run: |
           binary_root=target
           if [[ "$RUNNER_OS" == 'Linux' ]]; then binary_root=target/bookworm; fi
-          python tools/ci/package-platform.py "$RELEASE_TAG" '${{ matrix.target }}' "$binary_root/${{ matrix.target }}/release/${{ matrix.binary }}" "$binary_root/${{ matrix.target }}/release/${{ matrix.launcher }}"
+          python_cmd=python
+          if [[ "$RUNNER_OS" == 'Linux' ]]; then python_cmd=python3; fi
+          "$python_cmd" tools/ci/package-platform.py "$RELEASE_TAG" '${{ matrix.target }}' "$binary_root/${{ matrix.target }}/release/${{ matrix.binary }}" "$binary_root/${{ matrix.target }}/release/${{ matrix.launcher }}"
       - name: Retain native release files
         uses: actions/upload-artifact@v4
         with:

@@ -35,7 +35,7 @@ export CI_STUB_FAIL_START=0
 cargo() {
     printf 'cargo %s\n' "$*" >>"${CI_STUB_LOG}"
     if [[ " $* " == *" --list "* ]]; then
-        printf '%s: test\n' redis_hybrid_cache_smoke \
+        printf '%s: test\n' migration::tests::migration_runner_smoke redis_hybrid_cache_smoke \
             redis_runtime_registry_shares_nodes_and_bounds_retention \
             redis_request_rate_limit_multi_instance_capacity \
             redis_rpm_admission_is_shared_across_http_instances
@@ -81,3 +81,15 @@ if grep --quiet '^docker ' "${CI_STUB_LOG}"; then
     exit 1
 fi
 [[ "$(grep --count '^cargo .* --exact --include-ignored$' "${CI_STUB_LOG}")" == 3 ]]
+
+# Hosted jobs supply the database URL and never need a daemon.
+: >"${CI_STUB_LOG}"
+AF_TEST_DATABASE_URL=postgres://postgres:5432/anyflows_migration_test_ci \
+    bash "${SCRIPT_DIR}/run-db-migration-test.sh" postgres
+AF_TEST_DATABASE_URL=mysql://mysql:3306/anyflows_migration_test_ci \
+    bash "${SCRIPT_DIR}/run-db-migration-test.sh" mysql
+if grep --quiet '^docker ' "${CI_STUB_LOG}"; then
+    echo "外部数据库分支不能管理容器" >&2
+    exit 1
+fi
+[[ "$(grep --count '^cargo .* migration::tests::migration_runner_smoke -- --exact --include-ignored$' "${CI_STUB_LOG}")" == 2 ]]

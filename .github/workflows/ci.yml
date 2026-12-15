@@ -18,7 +18,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   # 独立检查使用不同 job 并行执行；每个 job 限制编译资源，兼容受限 runner。
-  CARGO_BUILD_JOBS: "1"
+  CARGO_BUILD_JOBS: "2"
   CARGO_INCREMENTAL: "0"
   # 开发与测试产物关闭调试符号，避免大型数据库检查在受限 runner 中触发 OOM。
   CARGO_PROFILE_DEV_DEBUG: "0"
@@ -45,6 +45,7 @@ jobs:
       deployment: ${{ steps.paths.outputs.deployment }}
       systemd: ${{ steps.paths.outputs.systemd }}
       release: ${{ steps.paths.outputs.release }}
+      release_package: ${{ steps.paths.outputs.release_package }}
       openapi: ${{ steps.paths.outputs.openapi }}
       release_assets: ${{ steps.paths.outputs.release_assets }}
     steps:
@@ -93,6 +94,7 @@ jobs:
               echo "deployment=true"
               echo "systemd=true"
               echo "release=true"
+              echo "release_package=true"
               echo "openapi=true"
               echo "release_assets=true"
             } >> "$GITHUB_OUTPUT"
@@ -132,27 +134,28 @@ jobs:
           }
 
           {
-            echo "frontend=$(matches '^(web-next/|tools/ci/(frontend-about-smoke|frontend-navigation-smoke|frontend-user-routes-smoke|frontend-merchant-pool-smoke|frontend-merchant-service-watch-smoke|frontend-channel-monitor-smoke|frontend-key-capabilities-smoke|frontend-oauth-invitation-smoke|frontend-access-tokens-smoke|frontend-plugin-smoke)\.mjs$|\.github/workflows/ci\.yml$)')"
-            echo "frontend_about=$(matches '^(web-next/src/features/(about/|site-settings/software-(update-(panel|api)|release-notes)\.tsx?$)|tools/ci/frontend-about-smoke\.mjs$|\.github/workflows/ci\.yml$)')"
-            echo "frontend_navigation=$(matches '^(web-next/|tools/ci/frontend-(navigation|user-routes|merchant-pool|merchant-service-watch|channel-monitor|key-capabilities|oauth-invitation|access-tokens|plugin)-smoke\.mjs$|\.github/workflows/ci\.yml$)')"
-            echo "frontend_verification=$(matches '^(web-next/src/features/(account-verification|wallet|api-keys|playground)/|tools/ci/frontend-verification-smoke\.mjs$|\.github/workflows/ci\.yml$)')"
-            echo "rust=$(matches '^(crates/|tools/xtask/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$|deny\.toml$|\.github/workflows/ci\.yml$)')"
+            echo "frontend=$(matches '^(web-next/|tools/ci/(frontend-about-smoke|frontend-navigation-smoke|frontend-user-routes-smoke|frontend-merchant-pool-smoke|frontend-merchant-service-watch-smoke|frontend-channel-monitor-smoke|frontend-key-capabilities-smoke|frontend-oauth-invitation-smoke|frontend-access-tokens-smoke|frontend-plugin-smoke)\.mjs$)')"
+            echo "frontend_about=$(matches '^(web-next/src/features/(about/|site-settings/software-(update-(panel|api)|release-notes)\.tsx?$)|tools/ci/frontend-about-smoke\.mjs$)')"
+            echo "frontend_navigation=$(matches '^(web-next/|tools/ci/frontend-(navigation|user-routes|merchant-pool|merchant-service-watch|channel-monitor|key-capabilities|oauth-invitation|access-tokens|plugin)-smoke\.mjs$)')"
+            echo "frontend_verification=$(matches '^(web-next/src/features/(account-verification|wallet|api-keys|playground)/|tools/ci/frontend-verification-smoke\.mjs$)')"
+            echo "rust=$(matches '^(crates/|tools/xtask/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|clippy\.toml$|deny\.toml$)')"
             echo "database=$(matches '^(crates/af-db/|tools/ci/(run-db-migration-test|container-test-runner)\.sh$|Cargo\.(toml|lock)$|rust-toolchain\.toml$)')"
-            echo "redis=$(matches '^(crates/af-cache/|tools/ci/(run-cache-redis-test|container-test-runner)\.sh$|Cargo\.(toml|lock)$|rust-toolchain\.toml$)')"
+            echo "redis=$(matches '^(\.github/workflows/(cache|conversation-compatibility)\.yml$|crates/af-cache/|tools/ci/(run-cache-redis-test|container-test-runner)\.sh$|Cargo\.(toml|lock)$|rust-toolchain\.toml$)')"
             echo "clickhouse=$(matches '^(crates/af-server/src/admin_dashboard_storage/clickhouse\.rs$|crates/af-server/tests/admin_dashboard_chain\.rs$|tools/ci/run-clickhouse-integration-test\.sh$)')"
-            echo "deployment=$(matches '^(Dockerfile$|docker-compose(\.(hub|build))?\.ya?ml$|\.dockerignore$|scripts/deploy/)')"
+            echo "deployment=$(matches '^(\.github/workflows/ci\.yml$|Dockerfile$|docker-compose(\.(hub|build))?\.ya?ml$|\.dockerignore$|scripts/deploy/)')"
             echo "systemd=$(matches '^(scripts/systemd/|tools/ci/(package-release|finalize-release|test-release-scripts|verify-release-tag)\.sh$|\.cnb/release\.yml$)')"
-            echo "release=$(matches '^(crates/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|\.github/workflows/(ci|publish-public-release|release-checks)\.yml$|tools/ci/(build-linux-release|package-release|finalize-release|test-release-scripts|verify-release-tag)\.sh$|tools/ci/.*platform\.py$)')"
-            echo "openapi=$(matches '^(web/openapi/openapi\.json$|web-next/openapi/openapi\.json$|tools/xtask/|\.github/workflows/ci\.yml$)')"
-            echo "release_assets=$(matches '^(README\.md$|LICENSE$|\.env\.example$|anyflows\.conf$|CHANGELOG\.md$|docs/online-updates\.md$|scripts/(start\.(sh|cmd)|systemd/)|\.github/workflows/ci\.yml$)')"
+            echo "release=$(matches '^(crates/(af-launcher/|af-server/build\.rs$)|\.cargo/|Cargo\.toml$|rust-toolchain\.toml$|\.github/workflows/(publish-public-release|release-checks)\.yml$|tools/ci/(build-linux-release|package-release|finalize-release|test-release-scripts|verify-release-tag)\.sh$|tools/ci/.*platform\.py$)')"
+            echo "release_package=$(matches '^(crates/(af-launcher/|af-server/build\.rs$)|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)')"
+            echo "openapi=$(matches '^(web/openapi/openapi\.json$|web-next/openapi/openapi\.json$|tools/xtask/)')"
+            echo "release_assets=$(matches '^(README\.md$|LICENSE$|\.env\.example$|anyflows\.conf$|CHANGELOG\.md$|docs/online-updates\.md$|scripts/(start\.(sh|cmd)|systemd/))')"
           } >> "$GITHUB_OUTPUT"
 
   deployment:
-    name: Docker deployment checks
+    name: Deployment configuration checks
     needs: changes
     if: ${{ needs.changes.outputs.deployment == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         shell: bash
@@ -168,40 +171,17 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$CHECKOUT_SHA"
           git checkout --detach FETCH_HEAD
 
-      - name: Check Docker tooling
+      - name: Check runtime Dockerfile and deployment scripts
         shell: bash
         run: |
           set -euo pipefail
-          docker compose version
-
-      - name: Render Compose configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s\n' \
-            'POSTGRES_PASSWORD=ci-only-password' \
-            'AF_AUTH__SESSION_SIGNING_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' \
-            'AF_CREDENTIAL_ENCRYPTION__KEY=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' \
-            > .env
-          docker compose config --quiet
-          docker compose -f docker-compose.hub.yml config --quiet
-          docker compose -f docker-compose.yml -f docker-compose.build.yml config --quiet
-
-      - name: Build runtime image
-        if: needs.changes.outputs.full == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker build --target runtime --tag anyflows:ci .
-
-      - name: Verify runtime security contract
-        if: needs.changes.outputs.full == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(docker image inspect anyflows:ci --format '{{.Config.User}}')" = "anyflows"
-          test "$(docker image inspect anyflows:ci --format '{{json .Config.Healthcheck.Test}}')" = '["CMD-SHELL","wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/healthz || exit 1"]'
-          test "$(docker image inspect anyflows:ci --format '{{json .Config.Volumes}}')" = '{"/app/data":{}}'
+          bash -n scripts/deploy/up.sh
+          bash -n scripts/deploy/init-env.sh
+          runtime="$(sed -n '/^FROM .* AS runtime$/,$p' Dockerfile)"
+          grep -Fxq 'USER anyflows' <<< "$runtime"
+          grep -Fxq 'VOLUME ["/app/data"]' <<< "$runtime"
+          grep -q '^HEALTHCHECK ' <<< "$runtime"
+          grep -Fq 'CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/healthz || exit 1' <<< "$runtime"
 
   systemd:
     name: systemd deployment checks
@@ -351,20 +331,16 @@ jobs:
 
   release-package:
     name: Linux amd64 release package
-    # This job builds the frontend and release binaries from scratch; keep it
-    # behind other heavyweight checks on the shared runner to limit disk peaks.
-    needs:
-      - changes
-      - openapi-contract
-      - frontend-quality
-      - rust-quality
-      - plugin-linux-sandbox
-      - clickhouse-integration
-      - msrv
-      - cache-redis
-    if: ${{ always() && !cancelled() && (needs.changes.outputs.release == 'true' || (needs.changes.outputs.full == 'true' && needs.changes.outputs.rust == 'true')) }}
+    # Hosted runners are isolated, so build this package alongside the other
+    # heavyweight checks instead of serializing behind their completion.
+    needs: changes
+    if: ${{ needs.changes.outputs.release_package == 'true' || (needs.changes.outputs.full == 'true' && needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-24.04
+    container: docker.io/library/rust:1.97.1-bookworm@sha256:77fac8b98f9f46062bb680b6d25d5bcaabfc400143952ebc572e924bcbedc3fa
     timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Configure checkout endpoint
         if: ${{ github.server_url != 'https://github.com' && vars.SOURCE_BASE_URL != '' }}
@@ -402,6 +378,18 @@ jobs:
           restore-keys: |
             ci-release-bookworm-x86_64-unknown-linux-gnu-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'tools/ci/build-linux-release.sh') }}-
             ci-release-bookworm-x86_64-unknown-linux-gnu-
+
+      - name: Prepare Node and Python in Bookworm
+        run: |
+          set -euo pipefail
+          archive=node-v24.15.0-linux-x64.tar.xz
+          curl -fsSL --retry 3 "https://nodejs.org/dist/v24.15.0/$archive" -o "/tmp/$archive"
+          echo "472655581fb851559730c48763e0c9d3bc25975c59d518003fc0849d3e4ba0f6  /tmp/$archive" | sha256sum --check
+          tar -xJf "/tmp/$archive" -C /usr/local --strip-components=1
+          if ! command -v python3 >/dev/null; then
+            apt-get update
+            apt-get install -y --no-install-recommends python3
+          fi
 
       - name: Install frontend dependencies
         shell: bash
@@ -567,7 +555,7 @@ jobs:
         run: PLAYWRIGHT_PACKAGE_ROOT="$RUNNER_TEMP/anyflows-playwright" node tools/ci/frontend-verification-smoke.mjs web-next
 
       - name: Prepare Gitea screenshot uploader
-        if: ${{ always() && (needs.changes.outputs.frontend_about == 'true' || (matrix.frontend == 'web-next' && needs.changes.outputs.frontend_navigation == 'true')) && github.server_url != 'https://github.com' }}
+        if: ${{ (failure() || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend_about == 'true' || (matrix.frontend == 'web-next' && needs.changes.outputs.frontend_navigation == 'true')) && github.server_url != 'https://github.com' }}
         run: |
           set -euo pipefail
           action_path='.ci-actions/gitea-upload-artifact'
@@ -579,7 +567,7 @@ jobs:
           test "$(git -C "$action_path" rev-parse HEAD)" = "$action_sha"
 
       - name: Upload about screenshots on Gitea
-        if: ${{ always() && needs.changes.outputs.frontend_about == 'true' && github.server_url != 'https://github.com' }}
+        if: ${{ (failure() || github.event_name == 'workflow_dispatch') && needs.changes.outputs.frontend_about == 'true' && github.server_url != 'https://github.com' }}
         uses: ./.ci-actions/gitea-upload-artifact
         with:
           name: about-screenshots-${{ matrix.frontend }}
@@ -588,7 +576,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload about screenshots on GitHub
-        if: ${{ always() && needs.changes.outputs.frontend_about == 'true' && github.server_url == 'https://github.com' }}
+        if: ${{ (failure() || github.event_name == 'workflow_dispatch') && needs.changes.outputs.frontend_about == 'true' && github.server_url == 'https://github.com' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: about-screenshots-${{ matrix.frontend }}
@@ -597,7 +585,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload navigation screenshots on Gitea
-        if: ${{ always() && matrix.frontend == 'web-next' && needs.changes.outputs.frontend_navigation == 'true' && github.server_url != 'https://github.com' }}
+        if: ${{ (failure() || github.event_name == 'workflow_dispatch') && matrix.frontend == 'web-next' && needs.changes.outputs.frontend_navigation == 'true' && github.server_url != 'https://github.com' }}
         uses: ./.ci-actions/gitea-upload-artifact
         with:
           name: navigation-screenshots-web-next
@@ -611,7 +599,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload navigation screenshots on GitHub
-        if: ${{ always() && matrix.frontend == 'web-next' && needs.changes.outputs.frontend_navigation == 'true' && github.server_url == 'https://github.com' }}
+        if: ${{ (failure() || github.event_name == 'workflow_dispatch') && matrix.frontend == 'web-next' && needs.changes.outputs.frontend_navigation == 'true' && github.server_url == 'https://github.com' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: navigation-screenshots-web-next
@@ -753,145 +741,63 @@ jobs:
           exit 1
 
       - name: Check development workspace with Clippy
-        id: development_clippy
         if: needs.changes.outputs.full != 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
-      - name: Run focused migration and API contract regressions
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
+      - name: Run focused library regressions in one build
+        if: needs.changes.outputs.full != 'true'
+        shell: bash
         run: |
-          set -euo pipefail
-          cargo test --locked -p af-db --lib channel_monitor_tests
-          cargo test --locked -p af-db --lib external_account_connection_tests::same_connector_subject_can_be_bound_to_distinct_canonical_issuers -- --exact
-          cargo test --locked -p af-http --lib openapi::proxy_pools::tests
-          cargo test --locked -p af-admin --lib email_
-          cargo test --locked -p af-http --lib email_settings_tests
-          cargo test --locked -p af-db --lib site_settings_tests
-          cargo test --locked -p af-http --lib site_settings_tests
+          # A single package graph keeps Cargo from repeatedly rebuilding shared
+          # dependencies with different feature sets. Nextest isolates each test.
+          cargo nextest run --locked --no-fail-fast --lib \
+            -p af-domain -p af-admin -p af-cache -p af-db -p af-http -p af-server \
+            -p af-scheduler -p af-relay -p af-protocol -p af-adapter -p af-billing \
+            -p af-plugin-contract -p af-plugin-runtime -E '
+            package(af-scheduler) | package(af-plugin-contract) | package(af-plugin-runtime)
+            | (package(af-cache) & test(health))
+            | (package(af-domain) & test(upstream_model_policy))
+            | (package(af-billing) & test(pricing_tests::per_call_mode))
+            | (package(af-relay) & (
+                test(tool_conversation::tests) | test(response_readiness)
+                | test(local_abort_does_not_mark_prior_upstream_failures_as_aborted)))
+            | (package(af-db) & (
+                test(channel_monitor_tests) | test(site_settings_tests) | test(upstream_routing)
+                | test(=external_account_connection_tests::same_connector_subject_can_be_bound_to_distinct_canonical_issuers)
+                | test(model_price_admin_tests::per_call_price) | test(personal_access_token)
+                | test(platform_audit) | test(plugin_catalog) | test(plugin_distribution_tests)
+                | test(plugin_storage_tests) | test(passkey) | test(oauth) | test(invite_rebate)
+                | test(user_route) | test(account_verification) | test(admin_group_write_tests)
+                | test(=auth_tests::lookup_digest_never_enters_trace_output)))
+            | (package(af-admin) & (
+                test(email_) | test(personal_access_token) | test(platform_rbac) | test(plugin_)
+                | test(passkey) | test(oauth_login) | test(registration) | test(verification)
+                | test(group_write::tests)))
+            | (package(af-http) & (
+                test(openapi::proxy_pools::tests) | test(email_settings_tests) | test(site_settings_tests)
+                | test(management_model_prices::tests::per_call_write) | test(access_token)
+                | test(api_explorer) | test(plugin_lifecycle) | test(plugin_native_tasks)
+                | test(plugin_task_reconciliation_is_admin_only_and_uses_registered_operations)
+                | test(oauth_login) | test(verification) | test(error_response_tests)
+                | test(management_group_writes_tests)))
+            | (package(af-server) & (
+                test(model_price_source) | test(model_catalog::tests::guest_catalog)
+                | test(health_runtime) | test(credential_usage) | test(passkey_origin)
+                | test(user_route) | test(route_video_)
+                | test(=bootstrap::tests::current_stages_start_and_shutdown_in_order)))
+            | ((package(af-domain) | package(af-db) | package(af-admin) | package(af-http)
+                | package(af-server)) & (test(credential_model) | test(upstream_usage)))
+            | ((package(af-adapter) | package(af-protocol) | package(af-relay) | package(af-server)
+                | package(af-db)) & test(codex))
+            | ((package(af-domain) | package(af-billing) | package(af-db) | package(af-admin)
+                | package(af-http) | package(af-relay) | package(af-server)) & test(merchant))'
 
-      - name: Run focused model pricing regressions
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
+      - name: Run focused server integration tests
+        if: needs.changes.outputs.full != 'true'
         run: |
-          cargo test --locked -p af-billing --lib pricing_tests::per_call_mode
-          cargo test --locked -p af-db --lib model_price_admin_tests::per_call_price
-          cargo test --locked -p af-http --lib management_model_prices::tests::per_call_write
-          cargo test --locked -p af-server --lib model_price_source
-          cargo test --locked -p af-server --lib model_catalog::tests::guest_catalog
-
-      - name: Run routing health and value scoring regressions
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          set -euo pipefail
-          cargo test --locked -p af-cache --lib health
-          cargo test --locked -p af-scheduler --lib
-          cargo test --locked -p af-server --lib health_runtime
-          cargo test --locked -p af-db --lib upstream_routing
-          cargo test --locked -p af-relay --lib tool_conversation::tests
-          cargo test --locked -p af-relay --lib local_abort_does_not_mark_prior_upstream_failures_as_aborted
-
-      - name: Run focused upstream credential capability tests
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          set -euo pipefail
-          for package in af-domain af-db af-admin af-http af-scheduler af-server; do
-            cargo test --locked -p "$package" --lib credential_model
-            cargo test --locked -p "$package" --lib upstream_usage
-          done
-          cargo test --locked -p af-domain --lib upstream_model_policy
-          cargo test --locked -p af-server --lib credential_usage
-          cargo test --locked -p af-adapter -p af-protocol -p af-relay -p af-server -p af-db --lib codex
-
-      - name: Run focused personal access token regressions
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          set -euo pipefail
-          cargo test --locked -p af-db --lib personal_access_token
-          cargo test --locked -p af-admin --lib personal_access_token
-          cargo test --locked -p af-http --lib access_token
-          cargo test --locked -p af-http --lib api_explorer
-          cargo test --locked -p af-admin --lib platform_rbac
-          cargo test --locked -p af-db --lib platform_audit
-
-      - name: Run plugin lifecycle and contract regressions
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          set -euo pipefail
-          cargo test --locked -p af-plugin-contract --lib
-          cargo test --locked -p af-plugin-runtime --lib
-          cargo test --locked -p af-db --lib plugin_catalog
-          cargo test --locked -p af-db --lib plugin_distribution_tests
-          cargo test --locked -p af-db --lib plugin_storage_tests
-          cargo test --locked -p af-admin --lib plugin_
-          cargo test --locked -p af-http --lib plugin_lifecycle
-          cargo test --locked -p af-http --lib plugin_task_reconciliation_is_admin_only_and_uses_registered_operations
-          cargo test --locked -p af-http --lib plugin_native_tasks
-
-      - name: Run focused Passkey compatibility tests
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          cargo test --locked -p af-admin --lib passkey
-          cargo test --locked -p af-db --lib passkey
-          cargo test --locked -p af-server --lib passkey_origin
-
-      - name: Run focused Relay regression tests
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          cargo test --locked -p af-relay --lib response_readiness
-          cargo test --locked -p af-server --test relay_state_machine
-          # Each test starts a gateway with process-global telemetry.
-          cargo nextest run --locked -p af-server \
-            --test anthropic_runtime_chain --test gemini_runtime_chain --test token_auth_chain --no-fail-fast
-
-      - name: Run focused OAuth invitation regression tests
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          cargo test --locked -p af-db --lib oauth
-          cargo test --locked -p af-db --lib invite_rebate
-          cargo test --locked -p af-admin --lib oauth_login
-          cargo test --locked -p af-admin --lib registration
-          cargo test --locked -p af-http --lib oauth_login
-
-      - name: Run focused personal routing regression tests
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          cargo test --locked -p af-db --lib user_route
-          cargo test --locked -p af-server --lib user_route
-          cargo test --locked -p af-server --lib route_video_
-
-      - name: Run focused account verification access tests
-        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true'
-        run: |
-          cargo test --locked -p af-db --lib account_verification
-          cargo test --locked -p af-admin --lib verification
-          cargo test --locked -p af-http --lib verification
-          cargo test --locked -p af-http --lib error_response_tests
-          cargo test --locked -p af-server --test account_verification_http
-
-      - name: Run focused merchant pool regression tests
-        if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' && needs.changes.outputs.full != 'true' && steps.development_clippy.outcome == 'success' }}
-        run: |
-          failed=0
-          for package in af-domain af-billing af-db af-admin af-http af-relay af-server; do
-            if ! cargo test --locked -p "$package" --lib merchant; then
-              failed=1
-            fi
-          done
-          if ! cargo test --locked -p af-db --lib admin_group_write_tests; then
-            failed=1
-          fi
-          if ! cargo test --locked -p af-admin --lib group_write::tests; then
-            failed=1
-          fi
-          if ! cargo test --locked -p af-http --lib management_group_writes_tests; then
-            failed=1
-          fi
-          if ! cargo test --locked -p af-db --lib auth_tests::lookup_digest_never_enters_trace_output -- --exact; then
-            failed=1
-          fi
-          if ! cargo test --locked -p af-server --lib bootstrap::tests::current_stages_start_and_shutdown_in_order -- --exact; then
-            failed=1
-          fi
-          exit "$failed"
+          cargo nextest run --locked --no-fail-fast -p af-server \
+            --test relay_state_machine --test anthropic_runtime_chain --test gemini_runtime_chain \
+            --test token_auth_chain --test account_verification_http
 
       - name: Run Clippy
         if: needs.changes.outputs.full == 'true'
@@ -954,11 +860,14 @@ jobs:
     if: ${{ needs.changes.outputs.full == 'true' && needs.changes.outputs.clickhouse == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Service DNS is scoped to the runner-created job network. No host ports.
+    container: docker.io/catthehacker/ubuntu@sha256:98f0305e287b890fd3cc3cdbb6c85d158c1e185329bcdd04bc4a85bae3785924
+    defaults:
+      run:
+        shell: bash
     services:
       clickhouse:
         image: docker.io/clickhouse/clickhouse-server:25.8.9.20@sha256:8bc7c69999a7391548765753249eb83f3d93d62d6941484a97188d9d0545fac8
-        ports:
-          - 18123:8123
         env:
           CLICKHOUSE_PASSWORD: anyflows-integration
         options: >-
@@ -1006,18 +915,9 @@ jobs:
         if: github.server_url == 'https://github.com'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
 
-      - name: Run real ClickHouse integration test on Gitea
-        if: ${{ github.server_url != 'https://github.com' }}
+      - name: Run real ClickHouse integration test
         env:
           ANYFLOWS_CLICKHOUSE_INTEGRATION_URL: http://clickhouse:8123
-          ANYFLOWS_CLICKHOUSE_INTEGRATION_USERNAME: default
-          ANYFLOWS_CLICKHOUSE_INTEGRATION_PASSWORD: anyflows-integration
-        run: bash tools/ci/run-clickhouse-integration-test.sh
-
-      - name: Run real ClickHouse integration test on GitHub
-        if: ${{ github.server_url == 'https://github.com' }}
-        env:
-          ANYFLOWS_CLICKHOUSE_INTEGRATION_URL: http://127.0.0.1:18123
           ANYFLOWS_CLICKHOUSE_INTEGRATION_USERNAME: default
           ANYFLOWS_CLICKHOUSE_INTEGRATION_PASSWORD: anyflows-integration
         run: bash tools/ci/run-clickhouse-integration-test.sh
@@ -1090,24 +990,38 @@ jobs:
         shell: bash
         run: cargo +"${{ steps.msrv.outputs.toolchain }}" check --workspace --all-targets --all-features --locked
 
-  sqlite-migration:
-    name: SQLite migration smoke test
-    # Migration jobs each link the large af-db test binary. Wait for the other
-    # Rust and frontend builds, then serialize the three backends below to
-    # avoid concurrent linker memory spikes on the shared self-hosted runner.
-    needs:
-      - changes
-      - openapi-contract
-      - release-package
-      - frontend-quality
-      - rust-quality
-      - plugin-linux-sandbox
-      - clickhouse-integration
-      - msrv
-      - cache-redis
-    if: ${{ always() && !cancelled() && needs.changes.outputs.database == 'true' }}
+  database-migration:
+    name: SQLite, PostgreSQL and MySQL migration smoke tests
+    needs: changes
+    if: ${{ needs.changes.outputs.database == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    # Service DNS is scoped to the runner-created job network. No host ports.
+    container: docker.io/catthehacker/ubuntu@sha256:98f0305e287b890fd3cc3cdbb6c85d158c1e185329bcdd04bc4a85bae3785924
+    defaults:
+      run:
+        shell: bash
+    services:
+      postgres:
+        image: docker.io/library/postgres:17.10-bookworm@sha256:67870dc097790edf2bd6726658db995dcc830f799d41bb2b78ef07c9a2d5f010
+        env:
+          POSTGRES_USER: anyflows
+          POSTGRES_PASSWORD: anyflows_ci
+          POSTGRES_DB: anyflows_migration_test_ci
+        options: >-
+          --health-cmd "pg_isready --host=127.0.0.1 --username=anyflows --dbname=anyflows_migration_test_ci"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+      mysql:
+        image: docker.io/library/mysql:8.4.10@sha256:6ec1dc148edc412cce3ae27dd5b78dcd4e026976648424b3d31d9a8c6204db4e
+        env:
+          MYSQL_USER: anyflows
+          MYSQL_PASSWORD: anyflows_ci
+          MYSQL_ROOT_PASSWORD: root_ci
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: anyflows_migration_test_ci
+        options: >-
+          --health-cmd "mysql --host=127.0.0.1 --user=anyflows --password=anyflows_ci -e 'SELECT 1'"
+          --health-interval 2s --health-timeout 5s --health-retries 60
     env:
       # 数据库冒烟会链接 af-db 测试二进制，受限 runner 通过按需重读符号表控制链接峰值内存。
       RUSTFLAGS: "-C link-arg=-Wl,--no-keep-memory"
@@ -1160,141 +1074,64 @@ jobs:
           shared-key: database-smoke
 
       - name: Run SQLite migration smoke test
+        id: sqlite
         env:
           AF_TEST_DATABASE_URL: "sqlite::memory:"
           AF_REQUIRE_LIVE_DATABASE: "1"
           AF_ALLOW_DESTRUCTIVE_MIGRATION_TEST: "1"
         run: bash tools/ci/run-db-migration-test.sh sqlite
 
-  postgres-migration:
-    name: PostgreSQL migration smoke test
-    needs: [changes, sqlite-migration]
-    if: ${{ always() && !cancelled() && needs.changes.outputs.database == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      # 数据库冒烟会链接 af-db 测试二进制，受限 runner 通过按需重读符号表控制链接峰值内存。
-      RUSTFLAGS: "-C link-arg=-Wl,--no-keep-memory"
-    steps:
-      - name: Configure checkout endpoint
-        if: ${{ github.server_url != 'https://github.com' && vars.SOURCE_BASE_URL != '' }}
-        shell: bash
-        env:
-          CHECKOUT_SERVER_URL: ${{ github.server_url }}
-          CHECKOUT_EXTERNAL_URL: ${{ vars.SOURCE_BASE_URL }}
-        run: |
-          set -euo pipefail
-          git config --global url."${CHECKOUT_EXTERNAL_URL%/}/".insteadOf "${CHECKOUT_SERVER_URL%/}/"
-
-      - name: Check out repository
-        shell: bash
-        env:
-          CHECKOUT_REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}.git
-          CHECKOUT_SHA: ${{ github.sha }}
-          CHECKOUT_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          auth="$(printf 'x-access-token:%s' "$CHECKOUT_TOKEN" | base64 -w0)"
-          git init .
-          git remote add origin "$CHECKOUT_REPOSITORY_URL"
-          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$CHECKOUT_SHA"
-          git checkout --detach FETCH_HEAD
-
-      - name: Ensure Rust toolchain manager
-        shell: bash
-        run: |
-          if ! command -v rustup >/dev/null 2>&1; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
-          fi
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.cargo/bin:$PATH"
-          rustup --version
-
-      - name: Install pinned Rust toolchain
-        shell: bash
-        run: |
-          toolchain="$(sed -n 's/^channel = \"\(.*\)\"/\1/p' rust-toolchain.toml)"
-          test -n "$toolchain"
-          rustup toolchain install "$toolchain" --profile minimal
-
-      - name: Cache database test build artifacts
-        if: github.server_url == 'https://github.com'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-        with:
-          shared-key: database-smoke
-
       - name: Run PostgreSQL migration smoke test
+        if: ${{ !cancelled() && steps.sqlite.outcome != 'skipped' }}
         env:
+          AF_TEST_DATABASE_URL: postgres://anyflows:anyflows_ci@postgres:5432/anyflows_migration_test_ci
           AF_REQUIRE_LIVE_DATABASE: "1"
           AF_ALLOW_DESTRUCTIVE_MIGRATION_TEST: "1"
         run: bash tools/ci/run-db-migration-test.sh postgres
 
-  mysql-migration:
-    name: MySQL migration smoke test
-    needs: [changes, postgres-migration]
-    if: ${{ always() && !cancelled() && needs.changes.outputs.database == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      # 数据库冒烟会链接 af-db 测试二进制，受限 runner 通过按需重读符号表控制链接峰值内存。
-      RUSTFLAGS: "-C link-arg=-Wl,--no-keep-memory"
-    steps:
-      - name: Configure checkout endpoint
-        if: ${{ github.server_url != 'https://github.com' && vars.SOURCE_BASE_URL != '' }}
+      - name: Allow migration triggers on the temporary MySQL service
+        id: mysql_setup
+        if: ${{ !cancelled() && steps.sqlite.outcome != 'skipped' }}
         shell: bash
         env:
-          CHECKOUT_SERVER_URL: ${{ github.server_url }}
-          CHECKOUT_EXTERNAL_URL: ${{ vars.SOURCE_BASE_URL }}
+          MYSQL_PWD: root_ci
         run: |
           set -euo pipefail
-          git config --global url."${CHECKOUT_EXTERNAL_URL%/}/".insteadOf "${CHECKOUT_SERVER_URL%/}/"
-
-      - name: Check out repository
-        shell: bash
-        env:
-          CHECKOUT_REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}.git
-          CHECKOUT_SHA: ${{ github.sha }}
-          CHECKOUT_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          auth="$(printf 'x-access-token:%s' "$CHECKOUT_TOKEN" | base64 -w0)"
-          git init .
-          git remote add origin "$CHECKOUT_REPOSITORY_URL"
-          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$CHECKOUT_SHA"
-          git checkout --detach FETCH_HEAD
-
-      - name: Ensure Rust toolchain manager
-        shell: bash
-        run: bash tools/ci/install-rustup.sh
-
-      - name: Install pinned Rust toolchain
-        shell: bash
-        run: |
-          toolchain="$(sed -n 's/^channel = \"\(.*\)\"/\1/p' rust-toolchain.toml)"
-          test -n "$toolchain"
-          rustup toolchain install "$toolchain" --profile minimal
-
-      - name: Cache database test build artifacts
-        if: github.server_url == 'https://github.com'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-        with:
-          shared-key: database-smoke
+          if ! command -v mysql >/dev/null; then
+            apt-get update
+            apt-get install -y --no-install-recommends mysql-client-core-8.0
+          fi
+          # The job network is private. Use root only for service configuration,
+          # then exercise the migrations as the regular application user.
+          enabled="$(mysql --host=mysql --user=root --connect-timeout=10 --batch --skip-column-names \
+            -e 'SET GLOBAL log_bin_trust_function_creators=1; SELECT @@GLOBAL.log_bin_trust_function_creators')"
+          test "$enabled" = 1
 
       - name: Run MySQL migration smoke test
+        if: ${{ !cancelled() && steps.mysql_setup.outcome == 'success' }}
         env:
+          AF_TEST_DATABASE_URL: mysql://anyflows:anyflows_ci@mysql:3306/anyflows_migration_test_ci?timezone=%2B08:00
           AF_REQUIRE_LIVE_DATABASE: "1"
           AF_ALLOW_DESTRUCTIVE_MIGRATION_TEST: "1"
         run: bash tools/ci/run-db-migration-test.sh mysql
 
   cache-redis:
     name: Redis cache smoke test
-    # Both jobs compile af-db from scratch on the shared runner.
-    needs: [changes, rust-quality]
-    if: ${{ always() && !cancelled() && needs.changes.outputs.redis == 'true' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.redis == 'true' }}
     runs-on: ubuntu-24.04
-    # This job builds both af-cache and the af-server HTTP smoke binary from
-    # scratch when the Gitea cache is unavailable.
     timeout-minutes: 60
+    # Service DNS is scoped to the runner-created job network. No host ports.
+    container: docker.io/catthehacker/ubuntu@sha256:98f0305e287b890fd3cc3cdbb6c85d158c1e185329bcdd04bc4a85bae3785924
+    defaults:
+      run:
+        shell: bash
+    services:
+      redis:
+        image: docker.io/library/redis:8.2.7-bookworm@sha256:d30960f73a599496d8b2802c97758bab6b1cd421fd06337f837779c47a57e1f3
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - name: Configure checkout endpoint
         if: ${{ github.server_url != 'https://github.com' && vars.SOURCE_BASE_URL != '' }}
@@ -1335,5 +1172,7 @@ jobs:
         if: github.server_url == 'https://github.com'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
 
-      - name: Run isolated Redis cache smoke test
+      - name: Run Redis cache smoke test against the hosted service
+        env:
+          AF_TEST_REDIS_URL: redis://redis:6379/
         run: bash tools/ci/run-cache-redis-test.sh

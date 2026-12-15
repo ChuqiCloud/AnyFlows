@@ -47,6 +47,7 @@ export class AnyFlowsPlugin {
         if (!outputKind) throw new PluginError('unsupported');
         if (typeof operation.connectionId !== 'string' || !object(operation.publicConfig) || typeof operation.capabilityId !== 'string' || !Number.isSafeInteger(operation.capabilityVersion)) throw new PluginError('invalid_configuration');
         let timer: ReturnType<typeof setTimeout> | undefined;
+        let timedOut = false;
         const controller = new AbortController();
         let value: Json;
         try {
@@ -55,12 +56,13 @@ export class AnyFlowsPlugin {
             Promise.resolve(this.handler(operation, new PluginInvocationContext(controller.signal))),
             new Promise<Json>((_, reject) => {
               timer = setTimeout(() => {
+                timedOut = true;
                 controller.abort();
                 reject(new PluginError('outcome_unknown', 'unknown'));
               }, Math.min(Number(frame.deadlineUnixMs) - Date.now(), 300_000));
             }),
           ]);
-          if (Date.now() >= Number(frame.deadlineUnixMs)) {
+          if (timedOut || Date.now() >= Number(frame.deadlineUnixMs)) {
             throw new PluginError('outcome_unknown', 'unknown');
           }
         } finally { if (timer) clearTimeout(timer); }
