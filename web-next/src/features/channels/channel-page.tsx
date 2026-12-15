@@ -1,6 +1,6 @@
 import { ChannelProfileDrawer } from '@/features/client-profiles/channel-profile-drawer'
 import { useState } from 'react'
-import { Button, Skeleton } from '@heroui/react'
+import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Skeleton } from '@heroui/react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -9,13 +9,40 @@ import { useLoadedCursorPagination } from '@/components/data-table/use-table-pag
 import { cn } from '@/lib/utils'
 import type { AdminChannel } from '@/lib/api/generated/types.gen'
 import { navigateTo } from '@/lib/router-navigation'
-import { useAdminChannels, useProbeAdminChannel } from './channel-api'
+import { useAdminChannels, useDeleteAdminChannel, useProbeAdminChannel } from './channel-api'
 import { ChannelEditorSheet } from './channel-editor-sheet'
 import { ChannelTable, type ProbeDisplay } from './channel-table'
 import { ActiveChannelMonitorPanel } from './active-channel-monitor-panel'
 import { ChannelModelMappingPluginReviewPanel } from './channel-model-mapping-plugin-review-panel'
 
 type EditorState = AdminChannel | 'create' | undefined
+
+function DeleteChannelDialog({ channel, onClose }: { channel: AdminChannel; onClose: () => void }) {
+  const { t } = useTranslation()
+  const deletion = useDeleteAdminChannel()
+  return (
+    <Modal isOpen hideCloseButton isDismissable={false} isKeyboardDismissDisabled={deletion.isPending} onClose={onClose}>
+      <ModalContent>
+        <ModalHeader className="break-all">{t('channels.delete.title', { name: channel.name, id: channel.id })}</ModalHeader>
+        <ModalBody className="text-sm">
+          <p>{t('channels.delete.description')}</p>
+          {deletion.isError ? <p role="alert" className="text-danger">{t('channels.delete.error')}</p> : null}
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="light" isDisabled={deletion.isPending} onPress={onClose}>{t('channels.actions.cancel')}</Button>
+          <Button
+            color="danger"
+            isLoading={deletion.isPending}
+            isDisabled={deletion.isPending}
+            onPress={() => deletion.mutate(channel.id, { onSuccess: onClose })}
+          >
+            {t('channels.delete.confirm')}
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  )
+}
 
 export function ChannelPage() {
   const { t } = useTranslation()
@@ -28,6 +55,7 @@ export function ChannelPage() {
   })
   const probeMutation = useProbeAdminChannel()
   const [editor, setEditor] = useState<EditorState>()
+  const [deleting, setDeleting] = useState<AdminChannel>()
   const [profileChannel, setProfileChannel] = useState<AdminChannel>()
   const [probingId, setProbingId] = useState<number>()
   const [probeResults, setProbeResults] = useState<Record<number, ProbeDisplay>>({})
@@ -89,7 +117,7 @@ export function ChannelPage() {
           <Button type="button" size="sm" variant="bordered" className="mt-3" onClick={() => channelsQuery.refetch()}>{t('channels.actions.retry')}</Button>
         </div>
       ) : (
-        <ChannelTable channels={channels} probeResults={probeResults} probingId={probingId} onCredentials={openCredentials} onModels={openModels} onProfile={setProfileChannel} onEdit={setEditor} onProbe={probe} />
+        <ChannelTable channels={channels} probeResults={probeResults} probingId={probingId} onCredentials={openCredentials} onModels={openModels} onProfile={setProfileChannel} onEdit={setEditor} onDelete={setDeleting} onProbe={probe} />
       )}
 
       {channelsQuery.isFetchNextPageError ? <p role="alert" className="text-xs text-destructive">{t('channels.error.body')}</p> : null}
@@ -109,6 +137,7 @@ export function ChannelPage() {
         />
       ) : null}
 
+      {deleting && <DeleteChannelDialog channel={deleting} onClose={() => setDeleting(undefined)} />}
       {profileChannel && <ChannelProfileDrawer key={profileChannel.id} channel={profileChannel} onClose={() => setProfileChannel(undefined)} />}
       <ChannelEditorSheet
         open={editor !== undefined}

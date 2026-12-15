@@ -131,9 +131,29 @@ try {
     import './src/i18n';
     const path = new URLSearchParams(window.location.search).get('path') || '/';
     window.history.replaceState(null, '', path);
+    const SyncForm = React.lazy(() => import('./src/features/model-management/model-sync-item-form').then(m => ({default: m.ModelSyncItemForm})));
+    const PriceForm = React.lazy(() => import('./src/features/model-management/model-price-form').then(m => ({default: m.ModelPriceForm})));
+    function ModelForms() {
+      const [saved, setSaved] = React.useState(null);
+      const draft = React.useMemo(() => ({
+        displayName: '', provider: 'openai', description: '', iconUrl: '', tags: [], contextWindow: '',
+        inputModalities: ['text'], outputModalities: ['text'], supportsReasoning: false, supportsToolCalls: false,
+      }), []);
+      return <React.Suspense>
+        <SyncForm draft={draft} item={{
+          item_id: 1, upstream_model: 'ci-model', supported_methods: [], display_name_hint: 'CI Model',
+          description_hint: 'CI description', context_window_hint: 128000, input_token_limit_hint: null, output_token_limit_hint: null,
+        }} onSave={setSaved} onCancel={() => {}} />
+        <PriceForm model={{model: 'ci-model', display_name: 'CI Model', provider: 'openai'}} candidate={{
+          provider_name: 'OpenAI', source_model: 'ci-model', source_name: 'CI Model', context_window: 128000,
+          costs: {input: '1.25', output: '5', cache_read: '0.125', cache_write: null, cache_creation_5m: null, cache_creation_1h: null},
+        }} onStage={setSaved} onCancel={() => {}} />
+        <output id="ci-model-result">{JSON.stringify(saved)}</output>
+      </React.Suspense>;
+    }
     appQueryClient.setDefaultOptions({ queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } });
     createRoot(document.getElementById('root')!).render(
-      <BrowserRouter><Provider><QueryProvider><RouterNavigationBridge /><App /></QueryProvider></Provider></BrowserRouter>
+      <BrowserRouter><Provider><QueryProvider><RouterNavigationBridge />{path === '/ci-model-forms' ? <ModelForms /> : <App />}</QueryProvider></Provider></BrowserRouter>
     );
   `)
   server = spawn(process.execPath, [resolve(directory, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: directory, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -678,6 +698,38 @@ try {
   assert.equal(lobeHubImportWrites[1][1].visibility, 'hidden')
   assert.equal(lobeHubImportWrites[1][1].lifecycle, 'draft')
   importFixtureEnabled = false
+
+  await open('/ci-model-forms', 'admin')
+  const clickModelAction = name => page.getByRole('button', { name, exact: true }).click()
+  for (const [key, id, expected] of [
+    ['displayName', 'sync-display-name', 'CI Model'],
+    ['description', 'sync-description', 'CI description'],
+    ['contextWindow', 'sync-context-window', '128000'],
+  ]) {
+    await clickModelAction(key === 'contextWindow'
+      ? label('modelManagement.sync.evidence.useContext')
+      : label('modelManagement.sync.evidence.use').replace('{{label}}', label('modelManagement.fields.' + key)))
+    assert.equal(await page.locator('#' + id).inputValue(), expected)
+  }
+  await page.locator('#sync-description').fill('Edited description')
+  await clickModelAction(label('modelManagement.sync.actions.confirmItem'))
+  const savedModel = page.locator('#ci-model-result')
+  await savedModel.filter({ hasText: 'Edited description' }).waitFor()
+  assert.equal(JSON.parse(await savedModel.textContent()).displayName, 'CI Model')
+  await clickModelAction(label('modelManagement.prices.evidence.use').replace('{{field}}', label('modelManagement.prices.fields.input')))
+  assert.equal(await page.locator('#model-price-input').inputValue(), '1.25')
+  await page.locator('#model-price-cacheCreation5m').fill('2.5')
+  await clickModelAction(label('modelManagement.prices.actions.useAllEvidence'))
+  for (const [key, value] of Object.entries({ input: '1.25', output: '5', cacheRead: '0.125', cacheCreation5m: '2.5', cacheCreation1h: '0' })) {
+    assert.equal(await page.locator('#model-price-' + key).inputValue(), value)
+  }
+  await page.locator('#model-price-cacheCreation1h').fill('')
+  await clickModelAction(label('modelManagement.prices.actions.stage'))
+  await savedModel.filter({ hasText: 'cacheCreation1h' }).waitFor()
+  const savedPrice = JSON.parse(await savedModel.textContent())
+  assert.equal(savedPrice.cacheCreation1h, '0')
+  assert.equal(savedPrice.cacheCreation5m, '2.5')
+  assert.equal(savedPrice.output, '5')
 
   await open('/console/system-settings/email', 'admin')
   const emailTemplateEditor = page.getByRole('textbox', { name: label('emailSettings.templates.html'), exact: true })

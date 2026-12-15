@@ -36,7 +36,7 @@ pub struct OpenAiResponsesStreamDecoder {
     current_stage: &'static str,
     done: bool,
     compatibility_done_seen: bool,
-    failed: bool,
+    failure: Option<ParseStreamError>,
     verified_output_items: Vec<Value>,
     terminal_response: Option<CanonicalResponse>,
 }
@@ -61,7 +61,7 @@ impl OpenAiResponsesStreamDecoder {
             current_stage: "idle",
             done: false,
             compatibility_done_seen: false,
-            failed: false,
+            failure: None,
             verified_output_items: Vec::new(),
             terminal_response: None,
         })
@@ -69,30 +69,42 @@ impl OpenAiResponsesStreamDecoder {
 
     /// 推入任意上游字节分片，并返回本次完成解码的 Canonical 事件。
     pub fn push(&mut self, chunk: &[u8]) -> Result<Vec<CanonicalStreamEvent>, ParseStreamError> {
-        if self.failed {
+        if self.failure.is_some() {
             return Err(ParseStreamError::DecoderFailed);
         }
         let result = self.push_inner(chunk);
-        if result.is_err() {
-            self.failed = true;
-        }
+        self.failure = result.as_ref().err().copied();
         result
     }
 
     /// 在传输 EOF 时确认 framing 空闲且已收到官方终态事件。
     pub fn finish(&mut self) -> Result<(), ParseStreamError> {
-        if self.failed {
+        if self.failure.is_some() {
             return Err(ParseStreamError::DecoderFailed);
         }
         let result = self.finish_inner();
-        if result.is_err() {
-            self.failed = true;
-        }
+        self.failure = result.err();
         result
     }
 
+    /// 仅返回固定错误分类、白名单事件名和解析阶段，不包含上游正文或自定义字段。
+    #[must_use]
+    pub fn failure_diagnostic(&self) -> Option<Value> {
+        let error = self.failure?;
+        Some(serde_json::json!({
+            "source": "responses_stream_decoder",
+            "error_kind": format!("{error:?}"),
+            "stage": self.current_stage,
+            "event": self.current_event,
+            "last_sequence": self.last_sequence,
+        }))
+    }
+
     fn push_inner(&mut self, chunk: &[u8]) -> Result<Vec<CanonicalStreamEvent>, ParseStreamError> {
-        let frames = self.parser.push(chunk)?;
+        let frames = self.parser.push(chunk).inspect_err(|_| {
+            self.current_stage = "sse_framing";
+            self.current_event = None;
+        })?;
         let mut output = Vec::new();
         for frame in frames {
             self.decode_frame(frame, &mut output)?;
@@ -101,6 +113,7 @@ impl OpenAiResponsesStreamDecoder {
     }
 
     fn finish_inner(&mut self) -> Result<(), ParseStreamError> {
+        self.current_stage = "stream_eof";
         self.parser.finish()?;
         if !self.done {
             return Err(ParseStreamError::UnexpectedEof);
@@ -113,6 +126,8 @@ impl OpenAiResponsesStreamDecoder {
         frame: SseEvent,
         output: &mut Vec<CanonicalStreamEvent>,
     ) -> Result<(), ParseStreamError> {
+        self.current_event = None;
+        self.current_stage = "frame";
         if self.done {
             if frame.is_comment() {
                 return Ok(());
@@ -131,8 +146,10 @@ impl OpenAiResponsesStreamDecoder {
             return Err(ParseStreamError::InvalidSequence);
         }
 
+        self.current_stage = "event_json";
         let value =
             parse_value(frame.data(), super::super::REQUEST_JSON_LIMITS).map_err(map_json_error)?;
+        self.current_stage = "event_type";
         let kind = value
             .as_object()
             .and_then(|event| event.get("type"))
@@ -148,7 +165,7 @@ impl OpenAiResponsesStreamDecoder {
         }
         // 供应商可在响应语义事件之间插入受控元数据，不得改变 Canonical 生命周期。
         if is_ignored_metadata_event_type(event_name) {
-            if !value.is_object() {
+            if !value.is_object() || value.get("type").is_some_and(|v| !v.is_string()) {
                 return Err(ParseStreamError::InvalidValue);
             }
             return Ok(());
@@ -160,6 +177,8 @@ impl OpenAiResponsesStreamDecoder {
         if !is_supported_event_type(&kind) {
             return Err(ParseStreamError::InvalidValue);
         }
+        self.current_event = Some(kind.clone());
+        self.current_stage = "event_payload";
         if uses_known_unsupported_payload(&kind, &value) {
             return Err(ParseStreamError::UnsupportedFeature);
         }
@@ -174,8 +193,9 @@ impl OpenAiResponsesStreamDecoder {
         } else {
             None
         };
-        self.current_event = Some(kind.clone());
+        self.current_stage = "event_sequence";
         self.accept_sequence(event.sequence_number(), &kind)?;
+        self.current_stage = "event_lifecycle";
         self.decode_event(event, output)?;
         if let Some(item) = verified_item {
             self.verified_output_items.push(item);
@@ -594,7 +614,7 @@ impl Default for OpenAiResponsesStreamDecoder {
             current_stage: "idle",
             done: false,
             compatibility_done_seen: false,
-            failed: false,
+            failure: None,
             verified_output_items: Vec::new(),
             terminal_response: None,
         }
@@ -617,7 +637,7 @@ impl fmt::Debug for OpenAiResponsesStreamDecoder {
             .field("current_event", &self.current_event)
             .field("current_stage", &self.current_stage)
             .field("done", &self.done)
-            .field("failed", &self.failed)
+            .field("failed", &self.failure.is_some())
             .finish()
     }
 }

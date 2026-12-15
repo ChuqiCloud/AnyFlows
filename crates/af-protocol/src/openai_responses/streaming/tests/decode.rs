@@ -979,6 +979,82 @@ fn codex_accepts_data_only_frames_but_rejects_conflicting_event_names() {
 }
 
 #[test]
+fn codex_metadata_does_not_advance_the_lifecycle_or_emit_output() {
+    let created = frame(
+        "response.created",
+        0,
+        json!({"response":initial_response()}),
+    );
+    let progress = frame(
+        "response.in_progress",
+        1,
+        json!({"response":initial_response()}),
+    );
+    let completed = frame(
+        "response.completed",
+        2,
+        json!({"response":response("completed", Vec::new(), None, None, None)}),
+    );
+    let baseline = join([created.clone(), progress.clone(), completed.clone()]);
+    let mut reference = OpenAiResponsesStreamDecoder::new();
+    let expected = reference.push(&baseline).unwrap();
+    reference.finish().unwrap();
+    let bytes = join([
+        frame(
+            "codex.response.metadata",
+            10,
+            json!({"metadata":{"key":"private"}}),
+        ),
+        created,
+        b"data: {\"type\":\"response.metadata\",\"metadata\":{\"note\":\"private\"}}\n\n".to_vec(),
+        progress,
+        frame(
+            "responsesapi.websocket_timing",
+            11,
+            json!({"timing_metrics":{}}),
+        ),
+        completed,
+    ]);
+    for size in [1, 17, bytes.len()] {
+        let mut decoder = OpenAiResponsesStreamDecoder::new();
+        let mut events = Vec::new();
+        for chunk in bytes.chunks(size) {
+            events.extend(decoder.push(chunk).unwrap());
+        }
+        decoder.finish().unwrap();
+        assert_eq!(events, expected);
+        assert!(decoder.failure_diagnostic().is_none());
+    }
+}
+
+#[test]
+fn codex_metadata_does_not_mask_conflicts_unknown_events_or_missing_terminal() {
+    for bytes in [
+        &b"event: response.metadata\ndata: {\"type\":\"error\"}\n\n"[..],
+        b"event: codex.response.metadata\ndata: {\"type\":false}\n\n",
+        b"event: response.metadata\ndata: []\n\n",
+        b"data: {\"type\":\"response.metadata.private-canary\"}\n\n",
+        b"data: {\"type\":\"codex.private-canary\"}\n\n",
+    ] {
+        let mut decoder = OpenAiResponsesStreamDecoder::new();
+        assert!(decoder.push(bytes).is_err());
+        let diagnostic = decoder.failure_diagnostic().unwrap();
+        assert!(!diagnostic.to_string().contains("private-canary"));
+        assert_eq!(decoder.finish(), Err(ParseStreamError::DecoderFailed));
+        assert_eq!(decoder.failure_diagnostic().unwrap(), diagnostic);
+    }
+    let mut decoder = OpenAiResponsesStreamDecoder::new();
+    assert!(
+        decoder
+            .push(b"data: {\"type\":\"response.metadata\"}\n\n")
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(decoder.finish(), Err(ParseStreamError::UnexpectedEof));
+    assert_eq!(decoder.failure_diagnostic().unwrap()["stage"], "stream_eof");
+}
+
+#[test]
 fn ignores_rate_limit_metadata_and_missing_sequence_numbers() {
     let mut lifecycle = initial_response();
     lifecycle["frequency_penalty"] = json!(0);

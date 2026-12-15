@@ -2441,7 +2441,7 @@
       },
       "form": {
         "billingMode": "Billing mode",
-        "perTokenHint": "All five prices are exact USD per million Token decimal values. Explicit zero values are allowed.",
+        "perTokenHint": "Enter prices in USD per million tokens. Input and output prices are required. Blank cache read, 5-minute write and 1-hour write prices count as zero.",
         "freeHint": "Explicitly free is not the same as a zero multiplier. All five prices must be zero.",
         "values": "Formal sale prices",
         "valuesHint": "These values affect new request billing and are never overwritten automatically from a reference source.",

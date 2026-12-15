@@ -65,21 +65,29 @@ export function ModelSyncItemForm({ draft, item, onCancel, onSave }: ModelSyncIt
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <ModelManagementField id="sync-display-name" label={t('modelManagement.fields.displayName')} error={form.formState.errors.displayName?.message}>
-              <Input id="sync-display-name" size="sm" autoComplete="off" isInvalid={!!form.formState.errors.displayName} {...form.register('displayName')} />
+              <Controller control={form.control} name="displayName" render={({ field, fieldState }) => (
+                <Input {...field} id="sync-display-name" size="sm" autoComplete="off" isInvalid={fieldState.invalid} />
+              )} />
             </ModelManagementField>
             <ModelManagementField id="sync-provider" label={t('modelManagement.fields.provider')} error={form.formState.errors.provider?.message}>
               <Controller control={form.control} name="provider" render={({ field }) => <ProviderPicker id="sync-provider" {...field} invalid={!!form.formState.errors.provider} />} />
             </ModelManagementField>
           </div>
           <ModelManagementField id="sync-description" label={t('modelManagement.fields.description')} error={form.formState.errors.description?.message}>
-            <Textarea id="sync-description" size="sm" minRows={3} isInvalid={!!form.formState.errors.description} {...form.register('description')} />
+            <Controller control={form.control} name="description" render={({ field, fieldState }) => (
+              <Textarea {...field} id="sync-description" size="sm" minRows={3} isInvalid={fieldState.invalid} />
+            )} />
           </ModelManagementField>
           <div className="grid gap-3 sm:grid-cols-2">
             <ModelManagementField id="sync-icon-url" label={t('modelManagement.fields.iconUrl')} error={form.formState.errors.iconUrl?.message}>
-              <Input id="sync-icon-url" size="sm" type="url" autoComplete="off" isInvalid={!!form.formState.errors.iconUrl} {...form.register('iconUrl')} />
+              <Controller control={form.control} name="iconUrl" render={({ field, fieldState }) => (
+                <Input {...field} id="sync-icon-url" size="sm" type="url" autoComplete="off" isInvalid={fieldState.invalid} />
+              )} />
             </ModelManagementField>
             <ModelManagementField id="sync-context-window" label={t('modelManagement.fields.contextWindow')} error={form.formState.errors.contextWindow?.message}>
-              <Input id="sync-context-window" size="sm" type="number" min={1} max={2_147_483_647} step={1} inputMode="numeric" isInvalid={!!form.formState.errors.contextWindow} {...form.register('contextWindow')} />
+              <Controller control={form.control} name="contextWindow" render={({ field, fieldState }) => (
+                <Input {...field} id="sync-context-window" size="sm" type="number" min={1} max={2_147_483_647} step={1} inputMode="numeric" isInvalid={fieldState.invalid} />
+              )} />
             </ModelManagementField>
           </div>
           <ModelManagementField id="sync-tags" label={t('modelManagement.fields.tags')} error={form.formState.errors.tags?.message}>

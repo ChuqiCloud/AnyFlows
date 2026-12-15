@@ -1,8 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { adminChannelCredentialsQueryKey } from '@/features/credentials/credential-api'
 import { apiClient } from '@/lib/api'
 import {
   createAdminChannel,
+  deleteAdminChannel,
   getAdminChannel,
   listAdminChannels,
   probeAdminChannel,
@@ -10,16 +12,18 @@ import {
 } from '@/lib/api/generated/sdk.gen'
 import type {
   AdminChannelCreateRequestWritable,
+  AdminChannelListResponse,
   AdminChannelUpdateRequestWritable,
 } from '@/lib/api/generated/types.gen'
 
 export const adminChannelsQueryKey = ['admin-channels'] as const
+const adminChannelPagesQueryKey = [...adminChannelsQueryKey, 'pages'] as const
 export const adminChannelQueryKey = (channelId: number) => ['admin-channel', channelId] as const
 
 /** 按服务端游标加载渠道，页面只在用户明确请求时继续翻页。 */
 export function useAdminChannels(pageSize = 50) {
   return useInfiniteQuery({
-    queryKey: [...adminChannelsQueryKey, { pageSize }],
+    queryKey: [...adminChannelPagesQueryKey, { pageSize }],
     initialPageParam: undefined as number | undefined,
     queryFn: async ({ pageParam, signal }) => {
       const { data } = await listAdminChannels({
@@ -70,6 +74,34 @@ export function useUpdateAdminChannel() {
         queryClient.invalidateQueries({ queryKey: adminChannelsQueryKey }),
         queryClient.invalidateQueries({ queryKey: adminChannelQueryKey(variables.id) }),
       ])
+    },
+  })
+}
+
+export function useDeleteAdminChannel() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await deleteAdminChannel({ client: apiClient, path: { id } })
+    },
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: adminChannelQueryKey(id) })
+      queryClient.removeQueries({ queryKey: adminChannelCredentialsQueryKey(id) })
+      queryClient.removeQueries({ queryKey: ['upstream-key-capabilities', id] })
+      // 先移除已确认删除的行，避免刷新失败时仍可操作。
+      queryClient.setQueriesData<InfiniteData<AdminChannelListResponse>>(
+        { queryKey: adminChannelPagesQueryKey },
+        (data) => data && ({
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            channels: page.channels.filter((channel) => channel.id !== id),
+          })),
+        }),
+      )
+      void queryClient.invalidateQueries({ queryKey: adminChannelsQueryKey })
+      void queryClient.invalidateQueries({ queryKey: ['active-channel-monitor', 'targets'] })
+      void queryClient.invalidateQueries({ queryKey: ['model-catalog'] })
     },
   })
 }

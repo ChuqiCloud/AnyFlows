@@ -59,16 +59,21 @@ const DECIMAL_PATTERN = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,28})?$/
 const ZERO_DECIMAL_PATTERN = /^0+(\.0+)?$/
 const MAX_EXPRESSION_BYTES = 8 * 1024
 
+function cachePriceOrZero(value: string) {
+  return value.trim() || '0'
+}
+
 /** 创建与后端十进制字符串边界一致的价格草稿校验器。 */
 export function buildModelPriceDraftSchema(messages: ModelPriceValidationMessages) {
   const decimal = z.string().max(39, messages.decimal).regex(DECIMAL_PATTERN, messages.decimal)
+  const cachePrice = z.string().transform(cachePriceOrZero).pipe(decimal)
   return z.object({
     billingMode: z.enum(['per_token', 'free', 'expression']),
     input: decimal,
     output: decimal,
-    cacheRead: decimal,
-    cacheCreation5m: decimal,
-    cacheCreation1h: decimal,
+    cacheRead: cachePrice,
+    cacheCreation5m: cachePrice,
+    cacheCreation1h: cachePrice,
     expression: z.string().max(8192, messages.expression),
     peakRules: z.array(z.object({
       weekdays: z.array(z.number()),
@@ -190,9 +195,9 @@ export function toModelPriceWriteItem(
     prices: {
       input: draft.input,
       output: draft.output,
-      cache_read: draft.cacheRead,
-      cache_creation_5m: draft.cacheCreation5m,
-      cache_creation_1h: draft.cacheCreation1h,
+      cache_read: cachePriceOrZero(draft.cacheRead),
+      cache_creation_5m: cachePriceOrZero(draft.cacheCreation5m),
+      cache_creation_1h: cachePriceOrZero(draft.cacheCreation1h),
     },
     billing_expression: draft.billingMode === 'expression' ? draft.expression.trim() : null,
     peak_windows: modelPeakRuleWindows(draft.peakRules),
@@ -216,7 +221,7 @@ export function applyModelPriceEvidence(
   return value === null ? draft : { ...draft, [field]: value }
 }
 
-/** 一次采用来源中可等价映射的价格字段，未提供的维度保持当前草稿。 */
+/** 仅采用可等价映射的价格，缺失项保留已有值，未填写的缓存价格补零。 */
 export function applyAllModelPriceEvidence(
   draft: ModelPriceDraft,
   candidate: AdminModelPriceSourceCandidate,
@@ -225,9 +230,9 @@ export function applyAllModelPriceEvidence(
     ...draft,
     input: candidate.costs.input ?? draft.input,
     output: candidate.costs.output ?? draft.output,
-    cacheRead: candidate.costs.cache_read ?? draft.cacheRead,
-    cacheCreation5m: candidate.costs.cache_creation_5m ?? draft.cacheCreation5m,
-    cacheCreation1h: candidate.costs.cache_creation_1h ?? draft.cacheCreation1h,
+    cacheRead: candidate.costs.cache_read ?? cachePriceOrZero(draft.cacheRead),
+    cacheCreation5m: candidate.costs.cache_creation_5m ?? cachePriceOrZero(draft.cacheCreation5m),
+    cacheCreation1h: candidate.costs.cache_creation_1h ?? cachePriceOrZero(draft.cacheCreation1h),
   }
 }
 
@@ -238,9 +243,6 @@ export function modelPriceCandidateNeedsReview(candidate?: AdminModelPriceSource
     || candidate.source_deprecation_date !== null
     || candidate.costs.input === null
     || candidate.costs.output === null
-    || candidate.costs.cache_read === null
-    || candidate.costs.cache_creation_5m === null
-    || candidate.costs.cache_creation_1h === null
     || candidate.costs.cache_write !== null
   )
 }

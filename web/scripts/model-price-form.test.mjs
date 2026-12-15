@@ -95,6 +95,10 @@ test('公开价表证据只按五类等价字段由管理员明确采用', () =>
   assert.equal(modelPriceCandidateNeedsReview({
     ...candidate,
     costs: { ...candidate.costs, cache_creation_1h: null },
+  }), false)
+  assert.equal(modelPriceCandidateNeedsReview({
+    ...candidate,
+    costs: { ...candidate.costs, cache_write: '1.5', cache_creation_1h: null },
   }), true)
 })
 

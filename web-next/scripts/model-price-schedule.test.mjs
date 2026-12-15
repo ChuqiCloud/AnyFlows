@@ -2,10 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  applyAllModelPriceEvidence,
+  applyModelPriceEvidence,
   buildModelPriceDraftSchema,
   defaultModelPriceDraft,
   expressionModelPriceDraft,
   freeModelPriceDraft,
+  modelPriceCandidateNeedsReview,
+  modelPriceDraftIsComplete,
   perCallModelPriceDraft,
   toModelPriceWriteItem,
 } from '../src/features/model-management/model-price-form-model.ts'
@@ -19,6 +23,32 @@ const messages = {
 function write(draft) {
   return toModelPriceWriteItem('scheduled-model', { draft, expectedVersion: 1, contextWindow: null })
 }
+
+test('未提供的缓存价格按零提交，保留已有价格及精确小数', () => {
+  const candidate = {
+    has_tiered_pricing: false, source_deprecated: false, source_deprecation_date: null,
+    costs: {
+      input: '1.234567890123456789', output: '5', cache_read: null, cache_write: null,
+      cache_creation_5m: null, cache_creation_1h: null,
+    },
+  }
+  const initial = { ...defaultModelPriceDraft(), cacheRead: '0.25' }
+  const adopted = applyAllModelPriceEvidence(initial, candidate)
+  assert.equal(modelPriceCandidateNeedsReview(candidate), false)
+  assert.equal(modelPriceCandidateNeedsReview({ ...candidate, costs: { ...candidate.costs, cache_write: '4' } }), true)
+  assert.equal(adopted.cacheCreation1h, '0')
+  assert.equal(adopted.cacheRead, '0.25')
+  assert.equal(applyModelPriceEvidence(initial, candidate, 'cacheRead'), initial)
+  const blank = { ...adopted, cacheCreation5m: '  ', cacheCreation1h: '' }
+  assert.equal(modelPriceDraftIsComplete(blank), true)
+  assert.deepEqual(buildModelPriceDraftSchema(messages).parse(blank), adopted)
+  assert.deepEqual(write(blank).prices, {
+    input: candidate.costs.input, output: '5', cache_read: '0.25', cache_creation_5m: '0', cache_creation_1h: '0',
+  })
+  for (const invalid of [{ input: '' }, { output: '' }, { cacheCreation1h: '-1' }, { cacheRead: '1e-3' }]) {
+    assert.equal(modelPriceDraftIsComplete({ ...blank, ...invalid }), false)
+  }
+})
 
 test('按次价需要明确的正金额，提交时与 Token 价格分开', () => {
   const schema = buildModelPriceDraftSchema(messages)

@@ -222,6 +222,7 @@ export function ModelPriceForm(props: ModelPriceFormProps) {
                     <Input
                       id={`model-price-${key}`}
                       type="text"
+                      placeholder={key.startsWith('cache') ? '0' : undefined}
                       inputMode="decimal"
                       autoComplete="off"
                       disabled={billingMode === 'free'}

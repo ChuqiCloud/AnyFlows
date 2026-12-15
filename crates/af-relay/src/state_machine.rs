@@ -1782,6 +1782,7 @@ impl RelayStateMachine {
                         protocol,
                         request.response_mode,
                         candidate.first_output_timeout,
+                        diagnostic.as_mut(),
                     )
                     .await
                     {

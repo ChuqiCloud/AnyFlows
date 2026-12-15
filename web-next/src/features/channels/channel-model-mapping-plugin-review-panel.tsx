@@ -48,7 +48,8 @@ export function ChannelModelMappingPluginReviewPanel({ channels }: { channels: A
     }
   }
 
-  const result = review.data
+  const matchesSelection = review.variables?.channelId === Number(channelId) && review.variables.pluginId === pluginId
+  const result = matchesSelection ? review.data : undefined
 
   return <details className="rounded-lg border border-[var(--hairline)] bg-surface-1" onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
@@ -82,7 +83,7 @@ export function ChannelModelMappingPluginReviewPanel({ channels }: { channels: A
           <Button size="sm" color="primary" isDisabled={!channelId || !pluginId || review.isPending} isLoading={review.isPending} onPress={() => void runReview()}>{t('channels.modelMappingPluginReview.run')}</Button>
         </div>
 
-        {review.isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/25 bg-danger/8 p-3 text-xs text-danger">
+        {matchesSelection && review.isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/25 bg-danger/8 p-3 text-xs text-danger">
           <span>{isForbidden(review.error) ? t('channels.modelMappingPluginReview.forbidden') : t('channels.modelMappingPluginReview.runError')}</span>
           <Button size="sm" variant="flat" onPress={() => void runReview()}>{t('channels.modelMappingPluginReview.retry')}</Button>
         </div> : null}
