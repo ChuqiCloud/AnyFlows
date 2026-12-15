@@ -29,7 +29,11 @@ const target = {
   daily_used: 0, last_attempt_epoch_seconds: now - 600, last_success_epoch_seconds: now - 900,
   failure_since_epoch_seconds: null, alert_active: false, muted_until_epoch_seconds: null,
 }
-const channels = [{ id: 11, name: 'CI channel', type: 'openai', status: 'enabled', protocol: 'openai_chat', models: ['chat-fixture'] }]
+let channels = [11, 22].map(id => ({
+  id, name: `CI channel ${id}`, type: 'openai', status: 'enabled', protocol: 'openai_chat',
+  models: ['chat-fixture'], group_ids: [1], priority: 0, weight: 1,
+}))
+let deleteAttempts = 0
 const credentials = [{ id: 12, kind: 'api_key', status: 'enabled', schedulable: true, oauth_token_pending: false }]
 const events = [
   { id: 101, target_id: 71, kind: 'down', latency_ms: null, occurred_epoch_seconds: now - 1200 },
@@ -55,11 +59,9 @@ try {
     import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
     import './src/index.css'; import './src/i18n';
     import { useSiteTheme } from './src/shared/components/use-site-theme';
-    import { ActiveChannelMonitorPanel } from './src/features/channels/active-channel-monitor-panel';
-    import { ChannelModelMappingPluginReviewPanel } from './src/features/channels/channel-model-mapping-plugin-review-panel';
+    import { ChannelPage } from './src/features/channels/channel-page';
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false }, mutations: { retry: false } } });
-    const channels = [{ id: 11, name: 'CI channel', type: 'openai', status: 'enabled', protocol: 'openai_chat', models: ['chat-fixture'] }];
-    function App() { useSiteTheme(); return <HeroUIProvider><QueryClientProvider client={client}><main style={{ padding: 16, maxWidth: 960, margin: 'auto' }}><ActiveChannelMonitorPanel /><ChannelModelMappingPluginReviewPanel channels={channels} /></main></QueryClientProvider></HeroUIProvider> }
+    function App() { useSiteTheme(); return <HeroUIProvider><QueryClientProvider client={client}><main style={{ padding: 16, maxWidth: 960, margin: 'auto' }}><ChannelPage /></main></QueryClientProvider></HeroUIProvider> }
     createRoot(document.getElementById('root')).render(<BrowserRouter><App /></BrowserRouter>);
   `)
   server = spawn(process.execPath, [resolve(directory, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '4184', '--strictPort'], { cwd: directory, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -82,8 +84,9 @@ try {
     const path = new URL(request.url()).pathname
     const method = request.method()
     requests.push({ path, method })
-    assert.equal(request.headers().authorization, 'Bearer ci-channel-monitor')
     const respond = (body, status = 200) => intercepted.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    if (path === '/api/model-provider-catalog' && method === 'GET') return respond({ providers: [] })
+    assert.equal(request.headers().authorization, 'Bearer ci-channel-monitor')
     if (path === '/api/admin/channel-monitor/settings' && method === 'GET') return respond({ enabled: false, global_daily_budget: 288 })
     if (path === '/api/admin/channel-monitor/settings' && method === 'PATCH') return respond(request.postDataJSON())
     if (path === '/api/admin/channel-monitor/targets' && method === 'GET') return respond([target])
@@ -168,6 +171,12 @@ try {
       })
     }
     if (path === '/api/admin/channels' && method === 'GET') return respond({ channels, next_cursor: null })
+    if (path === '/api/admin/channels/11' && method === 'DELETE') {
+      deleteAttempts += 1
+      if (deleteAttempts === 1) return respond({ code: 'conflict', message: 'Retry deletion' }, 409)
+      channels = channels.filter(channel => channel.id !== 11)
+      return intercepted.fulfill({ status: 204 })
+    }
     if (path === '/api/admin/channels/11/credentials' && method === 'GET') return respond({ credentials, next_cursor: null })
     errors.push(`Unexpected request: ${method} ${path}`)
     return respond({ error: { code: 'not_found' } }, 404)
@@ -247,8 +256,37 @@ try {
   assert.equal(await mappingDetails.locator('img').count(), 0, 'Mapping plugin output is rendered as text, not HTML')
   assert.deepEqual(modelMappingPluginReviewRequests, [{ plugin_id: 'ci.channel.mapping.review' }])
 
+  const deleteButton = { name: label('channels.actions.delete'), exact: true }
+  const dialog = page.getByRole('dialog')
+  const row = page.getByRole('row').filter({ hasText: 'CI channel 11' })
+  await row.getByRole('button', deleteButton).click()
+  await dialog.getByText(label('channels.delete.title').replace('{{name}}', 'CI channel 11').replace('{{id}}', '11'), { exact: true }).waitFor()
+  await dialog.getByText(label('channels.delete.description'), { exact: true }).waitFor()
+  await dialog.getByRole('button', { name: label('channels.actions.cancel') }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(deleteAttempts, 0)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const card = page.getByRole('article').filter({ hasText: 'CI channel 11' })
+  await card.getByRole('button', deleteButton).click()
+  const confirm = dialog.getByRole('button', { name: label('channels.delete.confirm'), exact: true })
+  await confirm.click()
+  await dialog.getByText(label('channels.delete.error'), { exact: true }).waitFor()
+  assert.equal(deleteAttempts, 1)
+  assert.equal(await page.locator('article').filter({ hasText: 'CI channel 11' }).count(), 1)
+  const refresh = page.waitForResponse(response => new URL(response.url()).pathname === '/api/admin/channels' && response.request().method() === 'GET')
+  await confirm.click()
+  await refresh
+  await dialog.waitFor({ state: 'hidden' })
+  await card.waitFor({ state: 'detached' })
+  await page.getByRole('article').filter({ hasText: 'CI channel 22' }).waitFor()
+  assert.deepEqual(requests.filter(request => request.method === 'DELETE').map(request => request.path), ['/api/admin/channels/11', '/api/admin/channels/11'])
+  assert.equal(await mappingDetails.getByRole('combobox', { name: label('channels.modelMappingPluginReview.channel'), exact: true }).inputValue(), '22')
+  assert.equal(await mappingDetails.getByText('The mapped model is in the channel model list.').count(), 0)
+  assert.equal(await saveTarget.isDisabled(), true)
+
   assert.deepEqual(errors, [])
-  assert.ok(requests.every(({ path }) => path.startsWith('/api/admin/channel-monitor/') || path === '/api/admin/channel-model-mapping/plugin-reviewers' || path === '/api/admin/channels' || path.startsWith('/api/admin/channels/')))
+  assert.ok(requests.every(({ path }) => path === '/api/model-provider-catalog' || path.startsWith('/api/admin/channel-monitor/') || path === '/api/admin/channel-model-mapping/plugin-reviewers' || path === '/api/admin/channels' || path.startsWith('/api/admin/channels/')))
   console.log('Channel monitor browser regression passed; all API calls were mocked')
 } catch (error) {
   if (page) await page.screenshot({ path: resolve(process.env.RUNNER_TEMP, 'channel-monitor-failure.png'), fullPage: true }).catch(() => {})

@@ -25,6 +25,7 @@ pub(crate) async fn validate(
     protocol: Protocol,
     mode: ResponseMode,
     first_output_timeout: Duration,
+    diagnostic: Option<&mut crate::RelayAttemptDiagnostic>,
 ) -> Result<UpstreamResponse, UpstreamError> {
     let status = response.status();
     let headers = response.headers().clone();
@@ -98,9 +99,15 @@ pub(crate) async fn validate(
             }
         }
     };
-    tokio::time::timeout(first_output_timeout, ready)
+    let result = tokio::time::timeout(first_output_timeout, ready)
         .await
-        .map_err(|_| UpstreamError::network(NetworkFailureKind::ResponseBody))??;
+        .map_err(|_| UpstreamError::network(NetworkFailureKind::ResponseBody))?;
+    if result.is_err()
+        && let (Some(trace), ConversationDecoder::Responses(decoder)) = (diagnostic, &decoder)
+    {
+        trace.capture_responses_failure(decoder);
+    }
+    result?;
     UpstreamResponse::stream(status, headers, ReplayStream { prefetched, source })
         .map_err(map_adaptor_error)
 }
@@ -297,6 +304,85 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn codex_metadata_waits_for_output_and_replays_the_complete_stream() {
+        let mut body = frame(json!({"type":"codex.response.metadata","metadata":{}}));
+        body.extend(frame(json!({"type":"response.metadata","metadata":{}})));
+        for complete in [false, true] {
+            if complete {
+                body.extend(responses_compaction(true));
+            }
+            let result = validate(
+                response(&body, true),
+                Protocol::OpenAiResponses,
+                ResponseMode::Stream,
+                Duration::from_secs(1),
+                None,
+            )
+            .await;
+            if complete {
+                assert_eq!(
+                    result
+                        .unwrap()
+                        .into_body()
+                        .into_bytes()
+                        .await
+                        .unwrap()
+                        .as_ref(),
+                    body
+                );
+            } else {
+                assert_eq!(result.unwrap_err(), UpstreamError::ProtocolError);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn codex_prefetch_failure_records_only_bounded_opt_in_decoder_diagnostics() {
+        let body = frame(json!({"type":"response.created","response":{"id":"private-canary"}}));
+        let request = af_adapter::UpstreamRequest::new(
+            af_adapter::Method::POST,
+            "https://example.test/v1/responses",
+            HeaderMap::new(),
+            None,
+        )
+        .unwrap();
+        for (capture, budget) in [(false, 1024), (true, 1024), (true, 16)] {
+            let policy = crate::RelayDiagnosticPolicy::new(true, capture, budget).unwrap();
+            let mut trace = crate::RelayAttemptDiagnostic::capture_request(&request, policy);
+            let upstream = response(&body, true);
+            trace.capture_response_head(&upstream);
+            let error = validate(
+                upstream,
+                Protocol::OpenAiResponses,
+                ResponseMode::Stream,
+                Duration::from_secs(1),
+                Some(&mut trace),
+            )
+            .await
+            .unwrap_err();
+            assert_eq!(error, UpstreamError::ProtocolError);
+            assert!(trace.response_streamed());
+            assert_eq!(trace.response_status(), Some(200));
+            if !capture {
+                assert!(trace.response_body_json().is_none());
+                continue;
+            }
+            let snapshot: Value =
+                serde_json::from_str(trace.response_body_json().unwrap()).unwrap();
+            let content = snapshot["content"].as_str().unwrap();
+            assert!(!content.contains("private-canary"));
+            assert!(content.len() <= budget);
+            assert_eq!(snapshot["truncated"], budget == 16);
+            if budget == 1024 {
+                let summary: Value = serde_json::from_str(content).unwrap();
+                assert_eq!(summary["event"], "response.created");
+                assert_eq!(summary["error_kind"], "InvalidValue");
+                assert_eq!(summary["stage"], "event_lifecycle");
+            }
+        }
+    }
+
+    #[tokio::test]
     async fn compaction_only_responses_pass_readiness_and_replay_original_bytes() {
         for (protocol, body) in [
             (
@@ -313,6 +399,7 @@ mod tests {
                         protocol,
                         mode,
                         Duration::from_secs(1),
+                        None,
                     )
                     .await
                     .unwrap();
@@ -337,6 +424,7 @@ mod tests {
                     protocol,
                     mode,
                     Duration::from_secs(1),
+                    None,
                 )
                 .await
                 .unwrap_err();
@@ -355,6 +443,7 @@ mod tests {
                     Protocol::Gemini,
                     mode,
                     Duration::from_secs(1),
+                    None,
                 )
                 .await
                 .expect("Gemini safety blocks are valid terminal responses");
@@ -373,6 +462,7 @@ mod tests {
                     Protocol::Gemini,
                     mode,
                     Duration::from_secs(1),
+                    None,
                 )
                 .await
                 .expect("Gemini SAFETY finish is valid with an empty candidate");

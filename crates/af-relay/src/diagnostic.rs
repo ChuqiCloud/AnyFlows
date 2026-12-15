@@ -268,6 +268,22 @@ impl RelayAttemptDiagnostic {
         self.response_streamed = false;
     }
 
+    /// 沿用正文采集权限和字节预算，保留流式标记，不缓存原始事件。
+    pub(crate) fn capture_responses_failure(
+        &mut self,
+        decoder: &af_protocol::openai_responses::OpenAiResponsesStreamDecoder,
+    ) {
+        if self.policy.capture_bodies()
+            && self.response_streamed
+            && let Some(summary) = decoder.failure_diagnostic()
+        {
+            let bytes = Bytes::from(summary.to_string());
+            self.response_body_json = Some(
+                RelayDiagnosticSnapshot::body(&bytes).with_limit(self.policy.max_body_bytes()),
+            );
+        }
+    }
+
     #[must_use]
     pub fn request_method(&self) -> &str {
         &self.request_method

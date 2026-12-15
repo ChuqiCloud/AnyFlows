@@ -4,7 +4,7 @@ import { providerDisplayName } from '@/components/brand/provider-catalog'
 import { useEffect, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowDownToLine, CircleDollarSign, Coins, Gift, Info, Sparkles, TriangleAlert } from 'lucide-react'
-import { useFieldArray, useForm } from 'react-hook-form'
+import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import type {
@@ -217,16 +217,18 @@ export function ModelPriceForm(props: ModelPriceFormProps) {
               hint={t('modelManagement.prices.form.requestPriceUnit')}
               error={form.formState.errors.requestPrice?.message}
             >
-              <Input
-                id="model-price-request"
-                type="text"
-                size="sm"
-                inputMode="decimal"
-                autoComplete="off"
-                isInvalid={!!form.formState.errors.requestPrice}
-                classNames={{ input: 'font-mono tabular-nums' }}
-                {...form.register('requestPrice')}
-              />
+              <Controller control={form.control} name="requestPrice" render={({ field, fieldState }) => (
+                <Input
+                  {...field}
+                  id="model-price-request"
+                  type="text"
+                  size="sm"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  isInvalid={fieldState.invalid}
+                  classNames={{ input: 'font-mono tabular-nums' }}
+                />
+              )} />
             </ModelManagementField>
           </section>
         ) : billingMode === 'expression' ? (
@@ -253,17 +255,20 @@ export function ModelPriceForm(props: ModelPriceFormProps) {
                     hint={t('modelManagement.prices.form.priceUnit')}
                     error={form.formState.errors[key]?.message}
                   >
-                    <Input
-                      id={`model-price-${key}`}
-                      type="text"
-                      size="sm"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      isDisabled={billingMode === 'free'}
-                      isInvalid={!!form.formState.errors[key]}
-                      classNames={{ input: 'font-mono tabular-nums' }}
-                      {...form.register(key)}
-                    />
+                    <Controller control={form.control} name={key} render={({ field, fieldState }) => (
+                      <Input
+                        {...field}
+                        id={`model-price-${key}`}
+                        type="text"
+                        placeholder={key.startsWith('cache') ? '0' : undefined}
+                        size="sm"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        isDisabled={billingMode === 'free'}
+                        isInvalid={fieldState.invalid}
+                        classNames={{ input: 'font-mono tabular-nums' }}
+                      />
+                    )} />
                   </ModelManagementField>
                 ))}
               </div>

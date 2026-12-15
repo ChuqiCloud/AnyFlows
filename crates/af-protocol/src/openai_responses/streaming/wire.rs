@@ -253,7 +253,13 @@ pub(super) fn is_supported_event_type(kind: &str) -> bool {
 
 /// 允许忽略但不改变响应生命周期的供应商元数据事件。
 pub(super) fn is_ignored_metadata_event_type(kind: &str) -> bool {
-    matches!(kind, "codex.rate_limits")
+    matches!(
+        kind,
+        "codex.rate_limits"
+            | "codex.response.metadata"
+            | "response.metadata"
+            | "responsesapi.websocket_timing"
+    )
 }
 
 /// 已知但尚未进入 Canonical 的事件必须按能力不支持失败关闭。

@@ -1115,9 +1115,16 @@
       "timeout": "Timed out",
       "failed": "Probe request failed"
     },
+    "delete": {
+      "title": "Delete channel “{{name}}” (#{{id}})?",
+      "description": "This channel will stop receiving new requests. Its credentials will be deleted and its model, group and proxy pool bindings removed. Request history will be kept. You cannot undo this in the console.",
+      "confirm": "Confirm deletion",
+      "error": "Could not confirm deletion. Refresh the list to check the channel or try again."
+    },
     "actions": {
       "create": "New channel",
       "edit": "Edit channel",
+      "delete": "Delete channel",
       "probe": "Run probe",
       "refresh": "Refresh",
       "retry": "Retry",
@@ -3172,7 +3179,7 @@
       },
       "form": {
         "billingMode": "Billing mode",
-        "perTokenHint": "All five prices are exact USD per million Token decimal values. Explicit zero values are allowed.",
+        "perTokenHint": "Enter prices in USD per million tokens. Input and output prices are required. Blank cache read, 5-minute write and 1-hour write prices count as zero.",
         "freeHint": "Explicitly free is not the same as a zero multiplier. All five prices must be zero.",
         "values": "Formal sale prices",
         "valuesHint": "These values affect new request billing and are never overwritten automatically from a reference source.",
