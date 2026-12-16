@@ -49,7 +49,7 @@ class MetadataFallbackTests(unittest.TestCase):
             self.assertNotIn("example.test", result.stdout)
             self.assertNotIn("source/project", result.stdout)
 
-    def run_metadata(self, direction, response, http_exit=0):
+    def run_metadata(self, response, http_exit=0):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             binaries = root / "bin"
@@ -75,18 +75,8 @@ class MetadataFallbackTests(unittest.TestCase):
                 "GITEA_API_BASE": "https://example.test/api/v1",
                 "GITEA_REPOSITORY": "source/project",
                 "GITEA_API_TOKEN": "test-token",
-                "GITHUB_TOKEN": "test-token",
-                "PUBLIC_PR_NUMBER": "322",
-                "PUBLIC_PR_URL": "https://github.invalid/pull/322",
-                "PUBLIC_PATCH_API_URL": "https://github.invalid/api/pulls/322",
             }
-            if direction == "gitea":
-                script = workflow_script("export-public-core.yml", "Read source PR context")
-            else:
-                script = workflow_script("propose-gitea-sync.yml", "Prepare public patch")
-                # Patch download remains fatal; isolate the optional metadata lookup.
-                script = script[script.index('metadata="$RUNNER_TEMP/source-pr-metadata.json"'):]
-                script = "set -euo pipefail\n" + script.split("echo 'has_changes=true'", 1)[0]
+            script = workflow_script("export-public-core.yml", "Read source PR context")
             result = subprocess.run(
                 ["bash", "-c", script], cwd=root, env=environment,
                 capture_output=True, text=True,
@@ -94,12 +84,11 @@ class MetadataFallbackTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             metadata = json.loads((root / "source-pr-metadata.json").read_text(encoding="utf-8"))
             self.assertFalse((root / "source-pr-metadata.json.tmp").exists())
-            if direction == "gitea":
-                expected_number = metadata["number"] or ""
-                self.assertEqual(
-                    (root / "outputs").read_text(encoding="utf-8"),
-                    f"source_pr_number={expected_number}\n",
-                )
+            expected_number = metadata["number"] or ""
+            self.assertEqual(
+                (root / "outputs").read_text(encoding="utf-8"),
+                f"source_pr_number={expected_number}\n",
+            )
             return metadata, result.stdout + result.stderr
 
     def valid_response(self):
@@ -110,44 +99,38 @@ class MetadataFallbackTests(unittest.TestCase):
         }
 
     def test_available_metadata_preserves_source_text(self):
-        for direction in ("gitea", "github"):
-            with self.subTest(direction=direction):
-                metadata, output = self.run_metadata(direction, json.dumps(self.valid_response()))
-                self.assertEqual(metadata["title"], "Source title")
-                self.assertEqual(metadata["body"], BODY)
-                self.assertNotIn("::warning::", output)
+        metadata, output = self.run_metadata(json.dumps(self.valid_response()))
+        self.assertEqual(metadata["title"], "Source title")
+        self.assertEqual(metadata["body"], BODY)
+        self.assertNotIn("::warning::", output)
 
     def test_failed_or_invalid_lookup_keeps_defaults(self):
-        for direction in ("gitea", "github"):
-            for response, status in (("", 22), ("", 28), ("not JSON", 0), ("{}", 0), ("null", 0)):
-                with self.subTest(direction=direction, response=response, status=status):
-                    metadata, output = self.run_metadata(direction, response, status)
-                    expected_title = ("同步公共核心" if direction == "gitea"
-                                      else "同步 GitHub 公共核心变更 #322")
-                    self.assertEqual(metadata["title"], expected_title)
-                    self.assertEqual(metadata["body"], "")
-                    self.assertIn("::warning::", output)
-                    if direction == "gitea":
-                        self.assertIsNone(metadata["number"])
-                        self.assertEqual(metadata["mergeCommitSha"], "")
+        for response, status in (("", 22), ("", 28), ("not JSON", 0), ("{}", 0), ("null", 0)):
+            with self.subTest(response=response, status=status):
+                metadata, output = self.run_metadata(response, status)
+                expected_title = "同步公共核心"
+                self.assertEqual(metadata["title"], expected_title)
+                self.assertEqual(metadata["body"], "")
+                self.assertIn("::warning::", output)
+                self.assertIsNone(metadata["number"])
+                self.assertEqual(metadata["mergeCommitSha"], "")
 
     def test_unrelated_private_pr_cannot_supply_comment_mapping(self):
         for field, value in (("number", 99), ("merge_commit_sha", "b" * 40),
                              ("merged", False), ("base", {"ref": "master"})):
             with self.subTest(field=field):
                 response = {**self.valid_response(), field: value}
-                metadata, _ = self.run_metadata("gitea", json.dumps(response))
+                metadata, _ = self.run_metadata(json.dumps(response))
                 self.assertIsNone(metadata["number"])
 
     def test_invalid_title_or_body_does_not_replace_defaults(self):
-        for direction in ("gitea", "github"):
-            for field, value in (("title", ""), ("title", None), ("body", [])):
-                with self.subTest(direction=direction, field=field):
-                    response = {**self.valid_response(), field: value}
-                    metadata, output = self.run_metadata(direction, json.dumps(response))
-                    self.assertNotEqual(metadata["title"], response["title"])
-                    self.assertEqual(metadata["body"], "")
-                    self.assertIn("::warning::", output)
+        for field, value in (("title", ""), ("title", None), ("body", [])):
+            with self.subTest(field=field):
+                response = {**self.valid_response(), field: value}
+                metadata, output = self.run_metadata(json.dumps(response))
+                self.assertNotEqual(metadata["title"], response["title"])
+                self.assertEqual(metadata["body"], "")
+                self.assertIn("::warning::", output)
 
     def test_reused_export_pr_clears_stale_mapping_when_lookup_fails(self):
         with tempfile.TemporaryDirectory() as directory:

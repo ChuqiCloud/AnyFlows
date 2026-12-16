@@ -101,6 +101,8 @@ def validate_sensitive_paths(paths: Sequence[str], export_config: dict) -> None:
     ):
         raise ExportError("export.allowedTestFixtures must be an array of strings")
 
+    # PurePath.match("**/*.key") requires a parent directory, even for a root file.
+    patterns = [*patterns, *(item[3:] for item in patterns if item.startswith("**/"))]
     blocked = [
         path
         for path in paths

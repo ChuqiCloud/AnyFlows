@@ -1,9 +1,11 @@
 name: Propose Gitea sync
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
+  workflow_run:
+    workflows: ["Public PR signal"]
+    types: [completed]
   issue_comment:
     types: [created, edited, deleted]
 
@@ -13,31 +15,97 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: gitea-sync-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: gitea-sync-${{ github.event_name }}-${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number || github.sha }}
   cancel-in-progress: false
 
 jobs:
   propose:
+    outputs:
+      has_pr: ${{ steps.resolve.outputs.has_pr }}
+      number: ${{ steps.resolve.outputs.number }}
     if: >-
       github.server_url == 'https://github.com' && github.repository == 'ChuqiCloud/AnyFlows' &&
-      github.event_name == 'pull_request_target' &&
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.base.ref == 'main' &&
-      !startsWith(github.event.pull_request.head.ref, 'sync/gitea-public-core')
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       GITEA_BASE_URL: ${{ secrets.GITEA_BASE_URL }}
       GITEA_REPOSITORY: ${{ secrets.GITEA_REPOSITORY }}
-      GITEA_TARGET_BRANCH: develop
       GITEA_USERNAME: ${{ secrets.GITEA_SYNC_USERNAME }}
       GITEA_TOKEN: ${{ secrets.GITEA_SYNC_TOKEN }}
-      PUBLIC_PR_NUMBER: ${{ github.event.pull_request.number }}
-      PUBLIC_PR_URL: ${{ github.event.pull_request.html_url }}
-      PUBLIC_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      PUBLIC_PATCH_API_URL: ${{ github.api_url }}/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+      PUBLIC_PUSH_SHA: ${{ github.sha }}
     steps:
+      - name: Resolve public pull request
+        id: resolve
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            number="$(jq -r '.workflow_run.pull_requests // [] | map(select(.base.ref == "main")) |
+              if length == 1 then .[0].number else empty end' "$GITHUB_EVENT_PATH")"
+            if ! [[ "$number" =~ ^[1-9][0-9]*$ ]]; then
+              # Closed PRs can be absent from workflow_run.pull_requests.
+              sha="$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")"
+              [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+              number="$(curl --fail --silent --show-error --retry 3 --max-time 30 \
+                -H "Authorization: Bearer $GITHUB_TOKEN" \
+                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$sha/pulls" |
+                jq -r --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" '
+                  map(select(.head.sha == $sha and .head.repo.full_name == $repo and .base.ref == "main")) |
+                  if length == 1 then .[0].number else empty end')"
+              [[ "$number" =~ ^[1-9][0-9]*$ ]] || { echo "No unique main PR for signal"; exit 0; }
+            fi
+            echo "number=$number" >> "$GITHUB_OUTPUT"
+            echo 'has_pr=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$PUBLIC_PUSH_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'Public push revision is invalid' >&2
+            exit 1
+          }
+          response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors \
+            --retry-delay 5 --connect-timeout 10 --max-time 60 \
+            -H 'Accept: application/vnd.github+json' \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "${{ github.api_url }}/repos/${{ github.repository }}/commits/$PUBLIC_PUSH_SHA/pulls")"
+          jq -e 'type == "array"' >/dev/null <<<"$response" || {
+            echo 'GitHub associated pull request response is invalid.' >&2
+            exit 1
+          }
+          matches="$(jq -c --arg sha "$PUBLIC_PUSH_SHA" '
+            [.[] | select(.merged_at != null and .base.ref == "main" and
+              .merge_commit_sha == $sha and
+              (((.body // "") | contains("<!-- anyflows-pr-source:v2:")) | not) and
+              ((.head.ref | startswith("sync/gitea-pr-") or startswith("sync/gitea-commit-") or
+                . == "sync/gitea-public-core") | not))]' <<<"$response")"
+          match_count="$(jq 'length' <<<"$matches")"
+          if [ "$match_count" -eq 0 ]; then
+            echo 'has_pr=false' >> "$GITHUB_OUTPUT"
+            echo 'No eligible merged public pull request is associated with this main push.'
+            exit 0
+          fi
+          if [ "$match_count" -ne 1 ]; then
+            echo 'More than one eligible merged public pull request matches this main push.' >&2
+            exit 1
+          fi
+          pr="$(jq -c '.[0]' <<<"$matches")"
+          jq -e '(.number | type == "number" and . > 0) and
+            (.head.sha | type == "string" and test("^[0-9a-f]{40}$")) and
+            (.html_url | type == "string" and length > 0)' <<<"$pr" >/dev/null || {
+            echo 'Merged public pull request metadata is invalid.' >&2
+            exit 1
+          }
+          echo "number=$(jq -r '.number' <<<"$pr")" >> "$GITHUB_OUTPUT"
+          echo 'has_pr=true' >> "$GITHUB_OUTPUT"
+
       - name: Validate sync credentials
+        if: ${{ steps.resolve.outputs.has_pr == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -46,195 +114,31 @@ jobs:
           test -n "$GITEA_USERNAME" || { echo 'GITEA_SYNC_USERNAME is not configured' >&2; exit 1; }
           test -n "$GITEA_TOKEN" || { echo 'GITEA_SYNC_TOKEN is not configured' >&2; exit 1; }
 
-      - name: Prepare public patch
-        id: prepare
-        shell: bash
+      - name: Check out trusted workflow revision
+        if: steps.resolve.outputs.has_pr == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: tools/repository
+
+      - name: Mirror public branch into Gitea
+        if: steps.resolve.outputs.has_pr == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test -n "$PUBLIC_PATCH_API_URL" || { echo 'GitHub PR API URL is missing' >&2; exit 1; }
-          [[ "$PUBLIC_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || {
-            echo 'GitHub PR head SHA is invalid' >&2
-            exit 1
-          }
-          curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
-            --retry-delay 5 --connect-timeout 10 --max-time 60 \
-            -H 'Accept: application/vnd.github.patch' \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H 'X-GitHub-Api-Version: 2022-11-28' \
-            "$PUBLIC_PATCH_API_URL" > "$RUNNER_TEMP/public-core.patch"
-          grep -q '^diff --git ' "$RUNNER_TEMP/public-core.patch" || {
-            echo 'GitHub PR patch does not contain a file diff' >&2
-            exit 1
-          }
-          if grep -Eq '^(diff --git |--- |\+\+\+ ).*docs/public-core-source\.json' \
-            "$RUNNER_TEMP/public-core.patch"; then
-            echo 'Public source metadata is generated and must not be changed in a public PR.' >&2
-            exit 1
-          fi
-
-          metadata="$RUNNER_TEMP/source-pr-metadata.json"
-          jq -n --arg title "同步 GitHub 公共核心变更 #$PUBLIC_PR_NUMBER" \
-            --arg url "$PUBLIC_PR_URL" '{title: $title, body: "", url: $url}' > "$metadata"
-          if source_pr="$(curl --fail --silent --show-error --connect-timeout 5 --max-time 15 \
-            -H 'Accept: application/vnd.github+json' \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H 'X-GitHub-Api-Version: 2022-11-28' \
-            "$PUBLIC_PATCH_API_URL")" &&
-            jq -e --argjson number "$PUBLIC_PR_NUMBER" '
-              select(type == "object" and .number == $number) |
-              select((.title | type == "string" and length > 0) and
-                (.body == null or (.body | type == "string")) and
-                (.html_url | type == "string" and length > 0)) |
-              {title: .title, body: (.body // ""), url: .html_url}' \
-              <<<"$source_pr" > "$metadata.tmp"; then
-            mv "$metadata.tmp" "$metadata"
-          else
-            rm -f "$metadata.tmp"
-            echo "::warning::Source GitHub PR #$PUBLIC_PR_NUMBER metadata is unavailable; using the default sync title and description."
-          fi
-          echo 'has_changes=true' >> "$GITHUB_OUTPUT"
-
-      - name: Check out Gitea develop
-        if: ${{ steps.prepare.outputs.has_changes == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/gitea-askpass" <<'EOF'
-          #!/bin/sh
-          case "$1" in
-            *Username*) printf '%s' "$GITEA_USERNAME" ;;
-            *) printf '%s' "$GITEA_TOKEN" ;;
-          esac
-          EOF
-          chmod 700 "$RUNNER_TEMP/gitea-askpass"
-          export GIT_ASKPASS="$RUNNER_TEMP/gitea-askpass"
-          export GIT_TERMINAL_PROMPT=0
-          git clone --quiet --branch "$GITEA_TARGET_BRANCH" --single-branch \
-            "$GITEA_BASE_URL/$GITEA_REPOSITORY.git" gitea-source
-          rm -f "$RUNNER_TEMP/gitea-askpass"
-
-      - name: Apply public contribution
-        id: apply
-        if: ${{ steps.prepare.outputs.has_changes == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          sync_branch="sync/github-pr-${PUBLIC_PR_NUMBER}-${PUBLIC_HEAD_SHA}"
-          cat > "$RUNNER_TEMP/gitea-askpass" <<'EOF'
-          #!/bin/sh
-          case "$1" in
-            *Username*) printf '%s' "$GITEA_USERNAME" ;;
-            *) printf '%s' "$GITEA_TOKEN" ;;
-          esac
-          EOF
-          chmod 700 "$RUNNER_TEMP/gitea-askpass"
-          export GIT_ASKPASS="$RUNNER_TEMP/gitea-askpass"
-          export GIT_TERMINAL_PROMPT=0
-          if git -C gitea-source ls-remote --exit-code origin "refs/heads/$sync_branch" >/dev/null 2>&1; then
-            echo "Reusing existing Gitea branch $sync_branch"
-            echo 'has_changes=true' >> "$GITHUB_OUTPUT"
-            echo 'needs_push=false' >> "$GITHUB_OUTPUT"
-            echo "sync_branch=$sync_branch" >> "$GITHUB_OUTPUT"
-            rm -f "$RUNNER_TEMP/gitea-askpass"
-            exit 0
-          fi
-          git -C gitea-source checkout -q -b "$sync_branch"
-          if ! git -C gitea-source apply --3way --whitespace=nowarn "$RUNNER_TEMP/public-core.patch"; then
-            echo 'The public contribution cannot be applied cleanly to Gitea develop.' >&2
-            rm -f "$RUNNER_TEMP/gitea-askpass"
-            exit 1
-          fi
-          git -C gitea-source config user.name 'github-sync[bot]'
-          git -C gitea-source config user.email 'github-sync[bot]@users.noreply.github.com'
-          git -C gitea-source add -A
-          if git -C gitea-source diff --cached --quiet; then
-            echo 'has_changes=false' >> "$GITHUB_OUTPUT"
-            rm -f "$RUNNER_TEMP/gitea-askpass"
-            exit 0
-          fi
-          git -C gitea-source commit -q -m "sync: apply GitHub PR #$PUBLIC_PR_NUMBER"
-          rm -f "$RUNNER_TEMP/gitea-askpass"
-          echo 'has_changes=true' >> "$GITHUB_OUTPUT"
-          echo 'needs_push=true' >> "$GITHUB_OUTPUT"
-          echo "sync_branch=$sync_branch" >> "$GITHUB_OUTPUT"
-
-      - name: Push Gitea sync branch
-        if: ${{ steps.apply.outputs.has_changes == 'true' && steps.apply.outputs.needs_push == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/gitea-askpass" <<'EOF'
-          #!/bin/sh
-          case "$1" in
-            *Username*) printf '%s' "$GITEA_USERNAME" ;;
-            *) printf '%s' "$GITEA_TOKEN" ;;
-          esac
-          EOF
-          chmod 700 "$RUNNER_TEMP/gitea-askpass"
-          export GIT_ASKPASS="$RUNNER_TEMP/gitea-askpass"
-          export GIT_TERMINAL_PROMPT=0
-          git -C gitea-source push --quiet origin "HEAD:${{ steps.apply.outputs.sync_branch }}"
-          rm -f "$RUNNER_TEMP/gitea-askpass"
-
-      - name: Open Gitea pull request
-        if: ${{ steps.apply.outputs.has_changes == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          api="$GITEA_BASE_URL/api/v1/repos/$GITEA_REPOSITORY"
-          existing='[]'
-          page=1
-          while true; do
-            pulls_page="$(curl --fail --silent --show-error \
-              -H "Authorization: token $GITEA_TOKEN" \
-              "$api/pulls?state=open&limit=50&page=$page")"
-            jq -e 'type == "array"' >/dev/null <<<"$pulls_page" || {
-              echo 'Gitea open PR list could not be parsed.' >&2
-              exit 1
-            }
-            count="$(jq 'length' <<<"$pulls_page")"
-            existing="$(jq -cn --argjson current "$existing" --argjson next "$pulls_page" '$current + $next')"
-            [ "$count" -lt 50 ] && break
-            page=$((page + 1))
-          done
-          source_title="$(jq -r '.title' "$RUNNER_TEMP/source-pr-metadata.json")"
-          source_body="$(jq -r '.body' "$RUNNER_TEMP/source-pr-metadata.json")"
-          body="$source_body"
-          if jq -e --arg branch "${{ steps.apply.outputs.sync_branch }}" \
-            '.[] | select(.head.ref == $branch)' >/dev/null <<<"$existing"; then
-            target_pr_number="$(jq -r --arg branch "${{ steps.apply.outputs.sync_branch }}" \
-              '.[] | select(.head.ref == $branch) | .number' <<<"$existing" | head -n1)"
-            payload="$(jq -n --arg title "$source_title" --arg body "$body" \
-              '{title: $title, body: $body}')"
-            curl --fail --silent --show-error --request PATCH \
-              -H "Authorization: token $GITEA_TOKEN" \
-              -H 'Content-Type: application/json' \
-              --data "$payload" "$api/pulls/$target_pr_number" >/dev/null
-          else
-            payload="$(jq -n \
-              --arg title "$source_title" \
-              --arg head "${{ steps.apply.outputs.sync_branch }}" \
-              --arg base "$GITEA_TARGET_BRANCH" \
-              --arg body "$body" \
-              '{title: $title, head: $head, base: $base, body: $body}')"
-            created="$(curl --fail --silent --show-error --request POST \
-              -H "Authorization: token $GITEA_TOKEN" \
-              -H 'Content-Type: application/json' \
-              --data "$payload" "$api/pulls")"
-            target_pr_number="$(jq -r '.number' <<<"$created")"
-          fi
+          PUBLIC_PR_NUMBER: ${{ steps.resolve.outputs.number }}
+          MERGED_SHA: ${{ github.event_name == 'push' && github.sha || '' }}
+        run: python3 -B tools/repository/sync-pr-branch.py github "$PUBLIC_PR_NUMBER"
 
   mirror-comment:
     needs: propose
     if: >-
       always() && github.server_url == 'https://github.com' && github.repository == 'ChuqiCloud/AnyFlows' &&
       (needs.propose.result == 'success' || needs.propose.result == 'skipped') &&
-      ((github.event_name == 'issue_comment' && github.event.issue.pull_request != null &&
+      ((github.event_name == 'push' && needs.propose.outputs.has_pr == 'true') ||
+       (github.event_name == 'issue_comment' && github.event.issue.pull_request != null &&
         github.event.comment.user.type != 'Bot' &&
-        !endsWith(github.event.comment.user.login, '[bot]')) ||
-       (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true))
+        !endsWith(github.event.comment.user.login, '[bot]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -245,12 +149,11 @@ jobs:
       GITHUB_TOKEN: ${{ github.token }}
       GITHUB_API_URL: ${{ github.api_url }}
       GITHUB_REPOSITORY: ${{ github.repository }}
-      PUBLIC_PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+      PUBLIC_PR_NUMBER: ${{ needs.propose.outputs.number || github.event.issue.number }}
     steps:
       - name: Check out trusted workflow revision
         uses: actions/checkout@v4
         with:
-          # Both events resolve github.sha on the base/default branch.
           ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: tools/repository

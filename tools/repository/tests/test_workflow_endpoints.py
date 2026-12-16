@@ -76,17 +76,33 @@ class WorkflowEndpointTests(unittest.TestCase):
                 self.assertIn(guard, source)
             self.assertIn("GITEA_REPOSITORY: ${{ github.repository }}", source)
 
+    def test_bidirectional_sync_branches_use_source_pull_request_identity(self):
+        export = workflow("export-public-core.yml")
+        propose = workflow("propose-gitea-sync.yml")
+        signal = workflow("public-pr-signal.yml")
+        for item in (export, signal):
+            self.assertIn("types: [opened, synchronize, reopened, edited, closed]", item)
+            self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", item)
+        self.assertIn("refs/heads/develop", export)
+        self.assertIn('trusted/tools/repository/sync-pr-branch.py gitea "$PR_NUMBER"', export)
+        self.assertIn("permissions: {}", signal)
+        self.assertNotIn("secrets.", signal)
+        self.assertIn('workflows: ["Public PR signal"]', propose)
+        self.assertIn('sync-pr-branch.py github "$PUBLIC_PR_NUMBER"', propose)
+        self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository", propose)
+
     def test_return_sync_retains_trusted_event_and_revision_guards(self):
         source = workflow("propose-gitea-sync.yml")
         self.assertEqual(source.count("github.server_url == 'https://github.com'"), 2)
         self.assertEqual(source.count("github.repository == 'ChuqiCloud/AnyFlows'"), 2)
         self.assertEqual(source.count("GITEA_BASE_URL: ${{ secrets.GITEA_BASE_URL }}"), 2)
         self.assertEqual(source.count("GITEA_REPOSITORY: ${{ secrets.GITEA_REPOSITORY }}"), 2)
-        for guard in ("github.event.pull_request.merged == true", "github.event.pull_request.base.ref == 'main'",
-                      "!startsWith(github.event.pull_request.head.ref, 'sync/gitea-public-core')",
+        for guard in ("github.event_name == 'push'", "branches: [main]",
+                      "sync/gitea-pr-", "commits/$PUBLIC_PUSH_SHA/pulls",
                       "github.event.comment.user.type != 'Bot'", "!endsWith(github.event.comment.user.login, '[bot]')",
                       "ref: ${{ github.sha }}", "persist-credentials: false"):
             self.assertIn(guard, source)
+        self.assertNotIn("pull_request_target", source)
         self.assertNotIn("ref: ${{ github.event.pull_request.head.sha }}", source)
 
     def test_missing_return_configuration_fails_without_printing_values(self):

@@ -22,7 +22,7 @@ def github_pr():
     return {
         "number": 42,
         "base": {"ref": "main"},
-        "head": {"ref": f"sync/github-pr-42-{SHA}", "sha": SHA},
+        "head": {"ref": "sync/github-pr-42", "sha": SHA},
         "merged_at": "2026-10-18T00:00:00Z",
         "html_url": "https://github.com/ChuqiCloud/AnyFlows/pull/42",
     }
@@ -71,7 +71,7 @@ class GiteaApi:
         if path == "/repos/source/project/pulls?state=all":
             return [{
                 "number": 55,
-                "head": {"ref": f"sync/github-pr-42-{SHA}"},
+                "head": {"ref": "sync/github-pr-42"},
                 "base": {"ref": "develop"},
             }]
         if path == "/repos/source/project/issues/55/comments":
@@ -80,6 +80,14 @@ class GiteaApi:
 
 
 class CommentSyncTests(unittest.TestCase):
+    def test_export_branch_names_are_source_specific_and_keep_legacy_support(self):
+        self.assertTrue(SYNC.is_export_branch("sync/gitea-pr-17"))
+        self.assertTrue(SYNC.is_export_branch("sync/gitea-pr-17-" + SHA))
+        self.assertTrue(SYNC.is_export_branch("sync/gitea-commit-" + SHA))
+        self.assertTrue(SYNC.is_export_branch(SYNC.EXPORT_BRANCH))
+        self.assertFalse(SYNC.is_export_branch("sync/gitea-pr-17-" + SHA[:20]))
+        self.assertFalse(SYNC.is_export_branch("sync/gitea-pr-0-" + SHA))
+
     def test_source_filter_ignores_bots_and_existing_mirrors(self):
         self.assertTrue(SYNC.source_comment({"user": {"login": "alice"}, "body": "Review"}))
         self.assertFalse(SYNC.source_comment({"user": {"type": "Bot"}, "body": "Build"}))
@@ -106,7 +114,7 @@ class CommentSyncTests(unittest.TestCase):
         pr = github_pr()
         candidate = {
             "number": 55,
-            "head": {"ref": f"sync/github-pr-42-{SHA}"},
+            "head": {"ref": "sync/github-pr-42"},
             "base": {"ref": "develop"},
         }
 
@@ -115,8 +123,27 @@ class CommentSyncTests(unittest.TestCase):
                 return [candidate]
 
         self.assertEqual(SYNC.find_target(Pulls(), PRIVATE_REPOSITORY, pr, PUBLIC_REPOSITORY), 55)
+        candidate["head"]["ref"] = f"sync/github-pr-42-{SHA}"
+        self.assertEqual(SYNC.find_target(Pulls(), PRIVATE_REPOSITORY, pr, PUBLIC_REPOSITORY), 55)
         candidate["head"]["ref"] = f"sync/github-pr-42-{SHA[:20]}-retry"
         self.assertIsNone(SYNC.find_target(Pulls(), PRIVATE_REPOSITORY, pr, PUBLIC_REPOSITORY))
+
+    def test_same_name_requires_matching_marker(self):
+        pr = github_pr()
+        pr["head"]["ref"] = "feature/one"
+        pr["merge_commit_sha"] = "b" * 40
+        candidate = {
+            "number": 55, "base": {"ref": "develop"},
+            "head": {"ref": "feature/one", "repo": {"full_name": PRIVATE_REPOSITORY}},
+        }
+
+        class Pulls:
+            def pages(self, *args):
+                return [candidate]
+
+        self.assertIsNone(SYNC.find_target(Pulls(), PRIVATE_REPOSITORY, pr, PUBLIC_REPOSITORY))
+        candidate["body"] = "<!-- anyflows-pr-source:github:42:" + "b" * 40 + " -->"
+        self.assertEqual(SYNC.find_target(Pulls(), PRIVATE_REPOSITORY, pr, PUBLIC_REPOSITORY), 55)
 
     def test_export_pr_requires_matching_private_merge(self):
         source_sha = "b" * 40

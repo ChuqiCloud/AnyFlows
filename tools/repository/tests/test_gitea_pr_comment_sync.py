@@ -95,6 +95,14 @@ class GithubApi:
 
 
 class GiteaToGithubSyncTests(unittest.TestCase):
+    def test_export_branch_names_are_source_specific_and_keep_legacy_support(self):
+        self.assertTrue(SYNC.is_export_branch("sync/gitea-pr-17"))
+        self.assertTrue(SYNC.is_export_branch("sync/gitea-pr-17-" + MERGE_SHA))
+        self.assertTrue(SYNC.is_export_branch("sync/gitea-commit-" + MERGE_SHA))
+        self.assertTrue(SYNC.is_export_branch(SYNC.EXPORT_BRANCH))
+        self.assertFalse(SYNC.is_export_branch("sync/gitea-pr-17-" + MERGE_SHA[:20]))
+        self.assertFalse(SYNC.is_export_branch("sync/gitea-pr-0-" + MERGE_SHA))
+
     def test_source_filter_ignores_bots_and_existing_mirrors(self):
         self.assertTrue(SYNC.source_comment({"user": {"login": "alice"}, "body": "Review"}))
         self.assertFalse(SYNC.source_comment({"user": {"type": "Bot"}, "body": "Build"}))
@@ -114,6 +122,14 @@ class GiteaToGithubSyncTests(unittest.TestCase):
         self.assertIsNone(SYNC.find_target(github, PUBLIC_REPOSITORY, source, REPOSITORY))
         github.target["head"]["repo"]["full_name"] = "fork/project"
         self.assertIsNone(SYNC.find_target(github, PUBLIC_REPOSITORY, source_pr(), REPOSITORY))
+
+    def test_same_branch_survives_deleted_source_ref(self):
+        github = GithubApi([])
+        github.target["head"]["ref"] = "fix/one"
+        source = {**source_pr(), "head": {"ref": "refs/pull/17/head", "label": "fix/one"}}
+        self.assertEqual(SYNC.find_target(github, PUBLIC_REPOSITORY, source, REPOSITORY)["number"], 55)
+        github.target["body"] = ""
+        self.assertIsNone(SYNC.find_target(github, PUBLIC_REPOSITORY, source, REPOSITORY))
 
     def test_legacy_target_marker_remains_readable_and_is_replaced_on_update(self):
         github = GithubApi([])

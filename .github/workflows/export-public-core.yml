@@ -3,6 +3,9 @@ name: Export public core
 on:
   push:
     branches: [develop]
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, edited, closed]
   workflow_dispatch:
 
 permissions:
@@ -11,12 +14,49 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: public-core-export-${{ github.ref }}
+  group: public-core-export-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: false
 
 jobs:
+  mirror-branch:
+    if: >-
+      github.server_url != 'https://github.com' && vars.SOURCE_REPOSITORY != '' &&
+      github.repository == vars.SOURCE_REPOSITORY && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.merged != true &&
+      !contains(github.event.pull_request.body, '<!-- anyflows-pr-source:github:')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITEA_BASE_URL: ${{ vars.SOURCE_BASE_URL || github.server_url }}
+      GITEA_REPOSITORY: ${{ github.repository }}
+      GITEA_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Load synchronization tools from develop
+        shell: bash
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$GITEA_TOKEN" | base64 -w0)"
+          git init -q trusted
+          git -C trusted -c http.extraheader="AUTHORIZATION: basic $auth" fetch --quiet \
+            --no-tags --depth=1 "$GITEA_BASE_URL/$GITEA_REPOSITORY.git" refs/heads/develop
+          git -C trusted checkout -q FETCH_HEAD -- tools/repository
+
+      - name: Mirror source branch into GitHub
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.PUBLIC_REPO_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ ! -f trusted/tools/repository/sync-pr-branch.py ]; then
+            echo "Branch sync is not installed on develop yet."
+            exit 0
+          fi
+          python3 -B trusted/tools/repository/sync-pr-branch.py gitea "$PR_NUMBER"
+
   export:
-    if: ${{ github.server_url != 'https://github.com' && vars.SOURCE_REPOSITORY != '' && github.repository == vars.SOURCE_REPOSITORY }}
+    if: ${{ github.event_name != 'pull_request' && github.server_url != 'https://github.com' && vars.SOURCE_REPOSITORY != '' && github.repository == vars.SOURCE_REPOSITORY }}
     name: Export Gitea develop to GitHub
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -98,7 +138,18 @@ jobs:
             echo "::warning::Source Gitea PR #$pr_number metadata is unavailable; using the default sync title and description."
           fi
 
+      - name: Finalize merged source PR
+        if: steps.source.outputs.source_pr_number != ''
+        env:
+          GITEA_BASE_URL: ${{ vars.SOURCE_BASE_URL || github.server_url }}
+          GITEA_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ env.PUBLIC_REPO_SYNC_TOKEN }}
+          MERGED_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ steps.source.outputs.source_pr_number }}
+        run: python3 -B gitea-source/tools/repository/sync-pr-branch.py gitea "$PR_NUMBER"
+
       - name: Check out public repository
+        if: steps.source.outputs.source_pr_number == ''
         shell: bash
         run: |
           set -euo pipefail
@@ -119,6 +170,7 @@ jobs:
 
       - name: Prepare export branch
         id: branch
+        if: steps.source.outputs.source_pr_number == ''
         shell: bash
         run: |
           set -euo pipefail
@@ -134,7 +186,7 @@ jobs:
           chmod 700 "$askpass"
           export GIT_ASKPASS="$askpass"
           export GIT_TERMINAL_PROMPT=0
-          export_branch="sync/gitea-public-core"
+          export_branch="sync/gitea-commit-${GITEA_COMMIT}"
           git -C github-public fetch --quiet origin "$GITHUB_PUBLIC_BRANCH"
           if git -C github-public ls-remote --exit-code origin "refs/heads/$export_branch" >/dev/null 2>&1; then
             git -C github-public fetch --quiet origin "$export_branch"
@@ -148,6 +200,7 @@ jobs:
 
       - name: Export and validate public core
         id: export
+        if: steps.source.outputs.source_pr_number == ''
         shell: bash
         run: |
           set -euo pipefail

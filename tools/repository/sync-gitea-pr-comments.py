@@ -23,6 +23,13 @@ EXPORT_BRANCH = "sync/gitea-public-core"
 SOURCE_MARKER = "<!-- anyflows-pr-source:v2:"
 
 
+def is_export_branch(branch):
+    return branch == EXPORT_BRANCH or bool(re.fullmatch(
+        r"sync/gitea-pr-[1-9][0-9]*|sync/gitea-pr-[1-9][0-9]*-[0-9a-f]{40}|"
+        r"sync/gitea-commit-[0-9a-f]{40}", branch or ""
+    ))
+
+
 class SyncError(RuntimeError):
     pass
 
@@ -155,7 +162,10 @@ def find_target(github, public_repository, source_pr, repository):
     matches = [
         candidate for candidate in candidates
         if (candidate.get("base") or {}).get("ref") == "main"
-        and (candidate.get("head") or {}).get("ref") == EXPORT_BRANCH
+        and (is_export_branch((candidate.get("head") or {}).get("ref"))
+             or (candidate.get("head") or {}).get("ref") in {
+                 (source_pr.get("head") or {}).get("ref"), (source_pr.get("head") or {}).get("label")
+             } - {None, ""})
         and ((candidate.get("head") or {}).get("repo") or {}).get("full_name") == public_repository
         and any(re.search(re.escape(marker) + r"\s*\Z", candidate.get("body") or "")
                 for marker in markers)
