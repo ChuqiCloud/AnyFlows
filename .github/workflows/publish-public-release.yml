@@ -66,6 +66,10 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.source-sha }}
           fetch-depth: 0
+      - name: Trust the checked-out workspace in the Linux job container
+        if: runner.os == 'Linux'
+        # Checkout's temporary Git config does not persist into later steps.
+        run: git config --global --add safe.directory "$(pwd -P)"
       - name: Validate release tag
         env:
           RELEASE_MASTER_REF: refs/remotes/origin/main
