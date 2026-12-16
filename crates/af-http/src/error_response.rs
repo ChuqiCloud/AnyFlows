@@ -182,7 +182,8 @@ impl MappedError {
         match self.code {
             PublicErrorCode::InvalidRequest => StatusCode::BAD_REQUEST,
             PublicErrorCode::InvalidApiKey => StatusCode::UNAUTHORIZED,
-            PublicErrorCode::AccountVerificationRequired => StatusCode::FORBIDDEN,
+            PublicErrorCode::AccountVerificationRequired
+            | PublicErrorCode::UpstreamClientNotAllowed => StatusCode::FORBIDDEN,
             PublicErrorCode::InsufficientQuota | PublicErrorCode::RateLimited => {
                 StatusCode::TOO_MANY_REQUESTS
             }
@@ -215,6 +216,9 @@ impl MappedError {
             }
             PublicErrorCode::UpstreamUnavailable => {
                 "The service is temporarily unavailable. Please retry later."
+            }
+            PublicErrorCode::UpstreamClientNotAllowed => {
+                "The upstream service does not allow this client."
             }
             PublicErrorCode::RateLimited => "Rate limit exceeded. Please retry later.",
             PublicErrorCode::InternalError => "An internal server error occurred.",
@@ -293,6 +297,10 @@ fn classify_upstream_error(error: UpstreamError) -> MappedError {
         UpstreamError::ModelUnsupported => {
             MappedError::new(PublicErrorCode::ModelNotFound, "upstream_model_unsupported")
         }
+        UpstreamError::ClientNotAllowed => MappedError::new(
+            PublicErrorCode::UpstreamClientNotAllowed,
+            "upstream_client_not_allowed",
+        ),
         UpstreamError::ProtocolError => MappedError::new(
             PublicErrorCode::UpstreamUnavailable,
             "upstream_protocol_error",

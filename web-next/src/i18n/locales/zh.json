@@ -1599,6 +1599,8 @@
     "discovery": {
       "candidates": "可添加模型（{{count}}）",
       "empty": "没有可添加的新模型。",
+      "reported": "上游返回 {{count}} 个模型。",
+      "identityChanged": "渠道或凭据配置已变更，旧清单已失效。请重新获取模型。",
       "upstream": "上游名称 {{model}}",
       "search": "搜索模型",
       "noMatch": "没有匹配的模型。",
@@ -4359,6 +4361,7 @@
       "invalid_request": "请求参数或会话内容不受当前模型支持。",
       "interrupted": "已保留上游返回的部分内容，但响应在完成前中断；本轮不会保存或带入下一轮上下文。",
       "upstream_unavailable": "上游服务暂不可用，请稍后重新发送。",
+      "upstream_client_not_allowed": "上游拒绝了当前客户端的请求。",
       "unknown": "请求未完成，服务未返回可识别的错误。"
     },
     "diagnostics": {
@@ -4370,6 +4373,7 @@
       "model_unavailable": "确认模型当前可用，并且在 Key 白名单及绑定分组中均获授权。",
       "invalid_request": "按 API 文档检查客户端协议、必填字段、JSON 和模型支持的参数。",
       "upstream_unavailable": "短暂等待后重试；若持续发生，查看自己的调用记录和请求编号。",
+      "upstream_client_not_allowed": "请选择其他可用渠道，或联系管理员确认上游是否允许服务端 API 接入。",
       "unknown": "保留请求编号并检查调用记录；不要在公开渠道分享 API Key。",
       "manageKeys": "检查 API Key",
       "checkAccess": "检查 Key 访问范围",

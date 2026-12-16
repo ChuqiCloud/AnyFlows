@@ -133,6 +133,7 @@ pub const fn credential_failure_disposition(
             CredentialFailureDisposition::Permanent(PermanentCredentialFailure::AccountDisabled)
         }
         UpstreamError::BadRequest
+        | UpstreamError::ClientNotAllowed
         | UpstreamError::ModelUnsupported
         | UpstreamError::ProtocolError
         | UpstreamError::Network { .. }
@@ -201,7 +202,9 @@ impl FailurePolicy {
     #[must_use]
     pub const fn action_for(self, error: UpstreamError, context: FailureContext) -> FailureAction {
         match error {
-            UpstreamError::BadRequest | UpstreamError::ProtocolError => FailureAction::Terminate,
+            UpstreamError::BadRequest
+            | UpstreamError::ClientNotAllowed
+            | UpstreamError::ProtocolError => FailureAction::Terminate,
             UpstreamError::AuthExpired if context.auth_refresh_retry_available => {
                 FailureAction::RefreshAuthAndRetry
             }
@@ -242,7 +245,11 @@ mod tests {
     fn request_and_protocol_errors_terminate() {
         let policy = FailurePolicy::default();
 
-        for error in [UpstreamError::BadRequest, UpstreamError::ProtocolError] {
+        for error in [
+            UpstreamError::BadRequest,
+            UpstreamError::ClientNotAllowed,
+            UpstreamError::ProtocolError,
+        ] {
             assert_eq!(
                 policy.action_for(error, FailureContext::default()),
                 FailureAction::Terminate

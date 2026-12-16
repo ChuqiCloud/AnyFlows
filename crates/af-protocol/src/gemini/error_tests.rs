@@ -25,6 +25,11 @@ fn encodes_closed_google_json_api_statuses() {
         (PublicErrorCode::UpstreamUnavailable, 503, "UNAVAILABLE"),
         (PublicErrorCode::RateLimited, 429, "RESOURCE_EXHAUSTED"),
         (PublicErrorCode::InternalError, 500, "INTERNAL"),
+        (
+            PublicErrorCode::UpstreamClientNotAllowed,
+            403,
+            "PERMISSION_DENIED",
+        ),
     ];
     assert_eq!(cases.len(), PublicErrorCode::ALL.len());
 

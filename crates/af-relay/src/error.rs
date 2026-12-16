@@ -151,6 +151,9 @@ pub(crate) fn classify_upstream_status(
 
     let openai_signal = classify_openai_error(body);
     match (status, openai_signal) {
+        (StatusCode::FORBIDDEN, OpenAiUpstreamErrorKind::ClientNotAllowed) => {
+            return UpstreamError::ClientNotAllowed;
+        }
         (
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN,
             OpenAiUpstreamErrorKind::AuthRevoked,
@@ -245,6 +248,24 @@ mod tests {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use url::Url;
     use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
+
+    #[test]
+    fn only_explicit_client_denials_on_403_are_policy_errors() {
+        let denied = br#"{"error":{"type":"permission_error","code":"client_not_allowed"}}"#;
+        let error = classify_upstream_status(StatusCode::FORBIDDEN, None, denied);
+        assert_eq!(error, UpstreamError::ClientNotAllowed);
+        assert!(!is_retryable(error));
+        assert!(!is_same_candidate_retryable(error));
+        let other = br#"{"error":{"message":"client_not_allowed","type":"permission_error"}}"#;
+        assert_eq!(
+            classify_upstream_status(StatusCode::FORBIDDEN, None, other),
+            UpstreamError::ProtocolError
+        );
+        assert_eq!(
+            classify_upstream_status(StatusCode::BAD_REQUEST, None, denied),
+            UpstreamError::BadRequest
+        );
+    }
 
     #[test]
     fn adaptor_transport_errors_keep_only_the_stable_failure_stage() {

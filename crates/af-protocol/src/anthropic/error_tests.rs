@@ -23,6 +23,10 @@ fn encodes_closed_anthropic_error_types() {
         (PublicErrorCode::UpstreamUnavailable, "overloaded_error"),
         (PublicErrorCode::RateLimited, "rate_limit_error"),
         (PublicErrorCode::InternalError, "api_error"),
+        (
+            PublicErrorCode::UpstreamClientNotAllowed,
+            "permission_error",
+        ),
     ];
     assert_eq!(cases.len(), PublicErrorCode::ALL.len());
 

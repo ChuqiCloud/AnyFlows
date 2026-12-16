@@ -23,6 +23,10 @@ fn error_encoder_covers_every_public_code_with_openai_shape() {
         (PublicErrorCode::UpstreamUnavailable, "server_error"),
         (PublicErrorCode::RateLimited, "rate_limit_error"),
         (PublicErrorCode::InternalError, "server_error"),
+        (
+            PublicErrorCode::UpstreamClientNotAllowed,
+            "permission_error",
+        ),
     ];
     assert_eq!(cases.len(), PublicErrorCode::ALL.len());
 

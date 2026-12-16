@@ -949,6 +949,26 @@ async fn server_failure_tries_remaining_credentials_in_the_same_channel() {
 }
 
 #[tokio::test]
+async fn client_access_denied_stops_before_the_next_candidate() {
+    let (address, server) = spawn_proxy(vec![ProxyResponse {
+        status_line: "403 Forbidden",
+        body: br#"{"error":{"code":"client_not_allowed","type":"permission_error"}}"#,
+    }]);
+    let client = proxy_client(address);
+    let machine = RelayStateMachine::new(vec![
+        candidate(&client, "http://first.invalid", &[TEST_MODEL]),
+        candidate(&client, "http://second.invalid", &[TEST_MODEL]),
+    ])
+    .unwrap();
+
+    assert_eq!(
+        machine.execute(request()).await.unwrap_err(),
+        RelayError::Upstream(UpstreamError::ClientNotAllowed)
+    );
+    server.join().unwrap();
+}
+
+#[tokio::test]
 async fn does_not_retry_client_bad_request() {
     let (address, server) = spawn_proxy(vec![ProxyResponse {
         status_line: "400 Bad Request",

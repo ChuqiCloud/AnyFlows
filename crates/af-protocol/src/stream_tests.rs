@@ -210,6 +210,7 @@ fn upstream_error_kind(error: UpstreamError) -> &'static str {
         UpstreamError::ProtocolError => "protocol_error",
         UpstreamError::ServerError { status: _ } => "server_error",
         UpstreamError::BadRequest => "bad_request",
+        UpstreamError::ClientNotAllowed => "client_not_allowed",
         UpstreamError::Network { .. } => "network",
     }
 }

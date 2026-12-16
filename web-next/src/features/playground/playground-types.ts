@@ -24,6 +24,7 @@ export type PlaygroundErrorKind =
   | 'model_unavailable'
   | 'invalid_request'
   | 'upstream_unavailable'
+  | 'upstream_client_not_allowed'
   | 'unknown'
 
 export type PlaygroundRequestState = 'idle' | 'streaming' | 'complete' | 'cancelled' | 'interrupted' | 'error'

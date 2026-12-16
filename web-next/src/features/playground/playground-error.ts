@@ -32,6 +32,7 @@ export function classifyPlaygroundError(error: unknown): PlaygroundErrorKind {
   const code = details ? responseErrorCode(details) ?? streamErrorCode(details) : undefined
 
   if (code === 'account_verification_required') return 'account_verification_required'
+  if (code === 'upstream_client_not_allowed') return 'upstream_client_not_allowed'
   if (statusCode === 401 || code === 'invalid_api_key' || code === 'authentication_error') {
     return 'invalid_key'
   }

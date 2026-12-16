@@ -362,6 +362,8 @@ string_enum! {
         RequestOutcomeUnknown => "request_outcome_unknown",
         /// 当前没有可用上游。
         UpstreamUnavailable => "upstream_unavailable",
+        /// 上游拒绝当前客户端接入。
+        UpstreamClientNotAllowed => "upstream_client_not_allowed",
         /// 请求受到网关或上游限流。
         RateLimited => "rate_limited",
         /// 服务内部错误。

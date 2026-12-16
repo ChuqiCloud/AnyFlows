@@ -359,6 +359,7 @@ const fn classify_upstream_error(error: UpstreamError) -> RequestFailureKind {
         | UpstreamError::AccountDisabled => RequestFailureKind::UpstreamAuthentication,
         UpstreamError::QuotaExhausted => RequestFailureKind::UpstreamQuota,
         UpstreamError::ModelUnsupported => RequestFailureKind::UpstreamModel,
+        UpstreamError::ClientNotAllowed => RequestFailureKind::UpstreamAuthentication,
         UpstreamError::ProtocolError | UpstreamError::BadRequest => {
             RequestFailureKind::UpstreamProtocol
         }

@@ -546,7 +546,9 @@ const fn map_failure(error: UpstreamError) -> DebugTraceFailureKind {
         UpstreamError::ModelUnsupported => DebugTraceFailureKind::ModelUnsupported,
         UpstreamError::ProtocolError => DebugTraceFailureKind::ProtocolError,
         UpstreamError::ServerError { .. } => DebugTraceFailureKind::ServerError,
-        UpstreamError::BadRequest => DebugTraceFailureKind::BadRequest,
+        UpstreamError::BadRequest | UpstreamError::ClientNotAllowed => {
+            DebugTraceFailureKind::BadRequest
+        }
         UpstreamError::Network { .. } => DebugTraceFailureKind::Network,
     }
 }

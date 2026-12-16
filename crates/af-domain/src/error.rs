@@ -173,6 +173,9 @@ pub enum UpstreamError {
     /// 上游不支持请求的模型。
     #[error("上游不支持请求的模型")]
     ModelUnsupported,
+    /// 上游明确拒绝当前接入客户端。
+    #[error("上游不允许当前客户端接入")]
+    ClientNotAllowed,
     /// 上游响应不符合预期协议。
     #[error("上游协议响应无效")]
     ProtocolError,

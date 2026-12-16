@@ -20,6 +20,7 @@ const helpLinks: Record<PlaygroundErrorKind, HelpLink[]> = {
   ],
   invalid_request: [{ path: '/api', key: 'playground.diagnostics.apiReference' }],
   upstream_unavailable: [{ path: '/console/usage-logs', key: 'playground.diagnostics.requestLogs' }],
+  upstream_client_not_allowed: [{ path: '/console/usage-logs', key: 'playground.diagnostics.requestLogs' }],
   unknown: [{ path: '/console/usage-logs', key: 'playground.diagnostics.requestLogs' }],
 }
 

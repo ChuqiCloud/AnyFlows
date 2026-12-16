@@ -35,7 +35,8 @@ struct OpenAiErrorBody {
 
 fn openai_error_type(code: PublicErrorCode) -> &'static str {
     match code {
-        PublicErrorCode::AccountVerificationRequired => "permission_error",
+        PublicErrorCode::AccountVerificationRequired
+        | PublicErrorCode::UpstreamClientNotAllowed => "permission_error",
         PublicErrorCode::InvalidRequest
         | PublicErrorCode::InvalidApiKey
         | PublicErrorCode::ModelNotFound

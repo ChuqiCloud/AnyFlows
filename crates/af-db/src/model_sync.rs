@@ -188,7 +188,7 @@ impl fmt::Debug for ModelDiscoveryMappingRecord {
 #[derive(Clone, Eq, PartialEq)]
 pub struct ModelDiscoveryTargetRecord {
     channel_id: ChannelId,
-    identity_fingerprint: String,
+    pub(crate) identity_fingerprint: target::TargetFingerprint,
     channel_type: ChannelType,
     protocol: Protocol,
     base_url: Option<String>,
@@ -209,7 +209,7 @@ pub struct ModelDiscoveryTargetRecord {
 impl ModelDiscoveryTargetRecord {
     #[must_use]
     pub fn identity_fingerprint(&self) -> String {
-        self.identity_fingerprint.clone()
+        self.identity_fingerprint.current.clone()
     }
 
     pub fn client_profile(&self) -> Option<&af_domain::ClientProfileSnapshot> {
