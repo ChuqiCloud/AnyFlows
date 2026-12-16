@@ -361,6 +361,8 @@ jobs:
         run: |
           set -euo pipefail
           auth="$(printf 'x-access-token:%s' "$CHECKOUT_TOKEN" | base64 -w0)"
+          # The job container and the hosted runner own files under different UIDs.
+          git config --global --add safe.directory "$(pwd -P)"
           git init .
           git remote add origin "$CHECKOUT_REPOSITORY_URL"
           git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$CHECKOUT_SHA"
@@ -762,7 +764,7 @@ jobs:
                 test(tool_conversation::tests) | test(response_readiness)
                 | test(local_abort_does_not_mark_prior_upstream_failures_as_aborted)))
             | (package(af-db) & (
-                test(channel_monitor_tests) | test(site_settings_tests) | test(upstream_routing)
+                test(channel_monitor_tests) | test(site_settings_tests) | test(upstream_routing) | test(balance_alert::tests)
                 | test(=external_account_connection_tests::same_connector_subject_can_be_bound_to_distinct_canonical_issuers)
                 | test(model_price_admin_tests::per_call_price) | test(personal_access_token)
                 | test(platform_audit) | test(plugin_catalog) | test(plugin_distribution_tests)
@@ -770,7 +772,7 @@ jobs:
                 | test(user_route) | test(account_verification) | test(admin_group_write_tests)
                 | test(=auth_tests::lookup_digest_never_enters_trace_output)))
             | (package(af-admin) & (
-                test(email_) | test(personal_access_token) | test(platform_rbac) | test(plugin_)
+                test(email_) | test(personal_access_token) | test(platform_rbac) | test(plugin_) | test(balance_alert_tests)
                 | test(passkey) | test(oauth_login) | test(registration) | test(verification)
                 | test(group_write::tests)))
             | (package(af-http) & (

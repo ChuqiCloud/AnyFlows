@@ -198,3 +198,151 @@ async fn opt_out_cancels_claim_without_exposing_recipient() -> Result<(), Box<dy
     pool.close().await?;
     Ok(())
 }
+
+async fn set_quota(
+    pool: &crate::DatabasePool,
+    user_id: i64,
+    quota: i64,
+) -> Result<(), Box<dyn Error>> {
+    let mut user = users::Entity::find_by_id(user_id)
+        .one(pool.connection())
+        .await?
+        .expect("用户必须存在")
+        .into_active_model();
+    user.quota = Set(quota);
+    user.update(pool.connection()).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn zero_balance_never_queues_and_cancels_a_pending_delivery() -> Result<(), Box<dyn Error>> {
+    let (pool, user_id) = fixture().await?;
+    let settings = BalanceAlertSettingsRepository::new(pool.clone(), Duration::from_secs(5))?
+        .update(BalanceAlertSettingsWriteRecord::new(
+            true,
+            Quota::new(1_000)?,
+            3_600,
+        ))
+        .await?;
+    let queue = BalanceAlertRepository::new(pool.clone(), Duration::from_secs(5))?;
+    let now = TimeDateTimeWithTimeZone::now_utc();
+    for quota in [0, 1_000, 1_001] {
+        set_quota(&pool, user_id, quota).await?;
+        assert_eq!(queue.enqueue_due(settings, now, 1).await?.eligible(), 0);
+    }
+    assert_eq!(
+        user_notification_events::Entity::find()
+            .count(pool.connection())
+            .await?,
+        0
+    );
+    set_quota(&pool, user_id, 1).await?;
+    assert_eq!(queue.enqueue_due(settings, now, 1).await?.eligible(), 1);
+    set_quota(&pool, user_id, 0).await?;
+    assert_eq!(
+        queue
+            .claim_next(settings, settings.window_started_at_epoch(now)?, now)
+            .await?,
+        BalanceAlertClaimOutcome::Skipped
+    );
+    pool.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn reminders_follow_successful_sends_and_stop_at_three() -> Result<(), Box<dyn Error>> {
+    let (pool, user_id) = fixture().await?;
+    let settings = BalanceAlertSettingsRepository::new(pool.clone(), Duration::from_secs(5))?
+        .update(BalanceAlertSettingsWriteRecord::new(
+            true,
+            Quota::new(1_000)?,
+            604_800,
+        ))
+        .await?;
+    let queue = BalanceAlertRepository::new(pool.clone(), Duration::from_secs(5))?;
+    let mut now = TimeDateTimeWithTimeZone::from_unix_timestamp(1_800_001_234)?;
+    for (index, days) in [3, 7, 365].into_iter().enumerate() {
+        assert_eq!(queue.enqueue_due(settings, now, 1).await?.eligible(), 1);
+        let window = settings.window_started_at_epoch(now)?;
+        let BalanceAlertClaimOutcome::Claimed(mut lease) =
+            queue.claim_next(settings, window, now).await?
+        else {
+            panic!("到期的提醒必须可领取");
+        };
+        if index == 0 {
+            queue
+                .record_failure(&lease, BalanceAlertDeliveryFailureKind::Timeout, now)
+                .await?;
+            now += Duration::from_secs(60);
+            let BalanceAlertClaimOutcome::Claimed(retry) =
+                queue.claim_next(settings, window, now).await?
+            else {
+                panic!("超时后必须可以重试");
+            };
+            lease = retry;
+        }
+        assert_eq!(
+            queue.mark_sent(&lease, now).await?,
+            BalanceAlertCompletionOutcome::Completed
+        );
+        now += Duration::from_secs(days * 86_400);
+        // 每次重新创建仓储，验证已有邮件记录在重启后仍生效。
+        let restarted = BalanceAlertRepository::new(pool.clone(), Duration::from_secs(5))?;
+        let early = now - Duration::from_secs(1);
+        assert_eq!(
+            restarted.enqueue_due(settings, early, 1).await?.eligible(),
+            0
+        );
+    }
+    set_quota(&pool, user_id, 2_000).await?;
+    assert_eq!(queue.enqueue_due(settings, now, 1).await?.eligible(), 0);
+    set_quota(&pool, user_id, 500).await?;
+    assert_eq!(queue.enqueue_due(settings, now, 1).await?.eligible(), 0);
+    assert_eq!(
+        balance_alert_events::Entity::find()
+            .count(pool.connection())
+            .await?,
+        3
+    );
+    assert_eq!(
+        user_notification_events::Entity::find()
+            .count(pool.connection())
+            .await?,
+        3
+    );
+    pool.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn existing_queue_rechecks_previous_sends_before_delivery() -> Result<(), Box<dyn Error>> {
+    let (pool, _) = fixture().await?;
+    let settings = BalanceAlertSettingsRepository::new(pool.clone(), Duration::from_secs(5))?
+        .update(BalanceAlertSettingsWriteRecord::new(
+            true,
+            Quota::new(1_000)?,
+            3_600,
+        ))
+        .await?;
+    let queue = BalanceAlertRepository::new(pool.clone(), Duration::from_secs(5))?;
+    let now = TimeDateTimeWithTimeZone::from_unix_timestamp(1_800_001_234)?;
+    let later = now + Duration::from_secs(3_600);
+    for at in [now, later] {
+        assert_eq!(queue.enqueue_due(settings, at, 1).await?.eligible(), 1);
+    }
+    let BalanceAlertClaimOutcome::Claimed(lease) = queue
+        .claim_next(settings, settings.window_started_at_epoch(now)?, now)
+        .await?
+    else {
+        panic!("第一封提醒必须可领取");
+    };
+    queue.mark_sent(&lease, now).await?;
+    assert_eq!(
+        queue
+            .claim_next(settings, settings.window_started_at_epoch(later)?, later)
+            .await?,
+        BalanceAlertClaimOutcome::Skipped
+    );
+    pool.close().await?;
+    Ok(())
+}
