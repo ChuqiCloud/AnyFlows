@@ -19,7 +19,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  CARGO_BUILD_JOBS: '1'
+  CARGO_BUILD_JOBS: '2'
   CARGO_INCREMENTAL: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
   CARGO_PROFILE_TEST_DEBUG: '0'
@@ -31,6 +31,17 @@ jobs:
     name: Conversation protocol and scheduling checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Service DNS is scoped to the runner-created job network. No host ports.
+    container: docker.io/catthehacker/ubuntu@sha256:98f0305e287b890fd3cc3cdbb6c85d158c1e185329bcdd04bc4a85bae3785924
+    defaults:
+      run:
+        shell: bash
+    services:
+      redis:
+        image: docker.io/library/redis:8.2.7-bookworm@sha256:d30960f73a599496d8b2802c97758bab6b1cd421fd06337f837779c47a57e1f3
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - name: Check out repository
         shell: bash
@@ -129,6 +140,8 @@ jobs:
 
       - name: Test shared client session creation
         if: ${{ !cancelled() && inputs.scope != 'protocol-relay' }}
+        env:
+          AF_TEST_REDIS_URL: redis://redis:6379/
         run: |
           cargo test --quiet -p af-cache --lib --locked sticky::
           bash tools/ci/run-cache-redis-test.sh
