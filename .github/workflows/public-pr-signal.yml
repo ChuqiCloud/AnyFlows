@@ -1,0 +1,20 @@
+name: Public PR signal
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, closed]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: >-
+      github.server_url == 'https://github.com' && github.repository == 'ChuqiCloud/AnyFlows' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.merged != true &&
+      !contains(github.event.pull_request.body, '<!-- anyflows-pr-source:v2:')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: echo "PR event received"
