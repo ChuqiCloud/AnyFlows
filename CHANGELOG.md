@@ -1,3 +1,34 @@
+## 0.3.0-rc.4 - 2026-12-15
+
+### 新增
+
+- 管理员可在「渠道管理」中删除渠道。桌面列表和移动端卡片均提供删除入口，确认框会显示渠道名称、编号和删除影响。([#182](https://github.com/ChuqiCloud/AnyFlows/pull/182))
+
+### 改进
+
+- 钱包余额大于 0 且低于提醒阈值时才发送邮件。第二封与首封至少间隔 3 天，第三封与第二封至少间隔 7 天。每个账号累计最多收到 3 封，发送失败不计次数。([#185](https://github.com/ChuqiCloud/AnyFlows/pull/185))
+- 按 Token 定价时，缓存读取、5 分钟和 1 小时缓存创建价格可留空，保存时按零计价。批量采用参考价时，上游未提供的缓存价格会保留已填值。输入和输出价格仍为必填项。([#182](https://github.com/ChuqiCloud/AnyFlows/pull/182))
+- Responses 流式响应预读失败时，调试日志会记录解码错误类别和解析阶段，方便定位请求中断的原因。([#182](https://github.com/ChuqiCloud/AnyFlows/pull/182))
+
+### 修复
+
+- 修复 Codex 上游返回响应元数据或 WebSocket 耗时事件时，Responses 流式调用可能中断的问题。([#182](https://github.com/ChuqiCloud/AnyFlows/pull/182))
+- 修复添加模型时同步的名称、介绍和参考定价已写入表单却未显示的问题。同步后可直接核对和修改各字段。([#182](https://github.com/ChuqiCloud/AnyFlows/pull/182))
+- 修复 TypeScript 插件 SDK 在超时后仍可能将处理结果判为成功的问题。超时后返回 `outcome_unknown`，表示无法确认操作是否生效。([#183](https://github.com/ChuqiCloud/AnyFlows/pull/183))
+
+### 构建与维护
+
+- Linux 打包和数据库检查适配托管运行环境，减少重复编译，保留 glibc 2.36 兼容性要求。([#183](https://github.com/ChuqiCloud/AnyFlows/pull/183))
+- 同步 PR 优先沿用来源分支名。追加提交时更新原 PR，遇到已被占用的同名分支时单独创建分支，避免覆盖他人的改动。([#184](https://github.com/ChuqiCloud/AnyFlows/pull/184))
+- 修复 Linux 打包容器因工作目录属主不同而无法检出代码的问题，并更新前端间接依赖 `semver` 的安全补丁。([#185](https://github.com/ChuqiCloud/AnyFlows/pull/185))
+
+### 升级与兼容
+
+- 从 `v0.3.0-rc.3` 升级无需新增配置或数据库迁移。删除渠道会同时软删除所属凭据，并解除模型、分组和代理池绑定。历史调用记录保留，控制台无法撤销删除。临时暂停分发时请使用「停用」。([#182](https://github.com/ChuqiCloud/AnyFlows/pull/182))
+- 升级前成功发送的钱包余额提醒计入 3 封上限，充值或修改阈值不会重置次数。原有去重窗口超过 3 天时按 3 天处理。订阅额度提醒规则不变。([#185](https://github.com/ChuqiCloud/AnyFlows/pull/185))
+
+完整变更：[v0.3.0-rc.3...v0.3.0-rc.4](https://github.com/ChuqiCloud/AnyFlows/compare/v0.3.0-rc.3...v0.3.0-rc.4)。
+
 ## 0.3.0-rc.3 - 2026-12-14
 
 ### 新增

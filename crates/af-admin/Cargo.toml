@@ -6,14 +6,14 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-af-account = { path = "../af-account", version = "0.3.0-rc.3" }
-af-config = { path = "../af-config", version = "0.3.0-rc.3" }
-af-billing = { path = "../af-billing", version = "0.3.0-rc.3" }
-af-db = { path = "../af-db", version = "0.3.0-rc.3" }
-af-domain = { path = "../af-domain", version = "0.3.0-rc.3" }
-af-httpclient = { path = "../af-httpclient", version = "0.3.0-rc.3" }
-af-plugin-contract = { path = "../af-plugin-contract", version = "0.3.0-rc.3" }
-af-plugin-runtime = { path = "../af-plugin-runtime", version = "0.3.0-rc.3" }
+af-account = { path = "../af-account", version = "0.3.0-rc.4" }
+af-config = { path = "../af-config", version = "0.3.0-rc.4" }
+af-billing = { path = "../af-billing", version = "0.3.0-rc.4" }
+af-db = { path = "../af-db", version = "0.3.0-rc.4" }
+af-domain = { path = "../af-domain", version = "0.3.0-rc.4" }
+af-httpclient = { path = "../af-httpclient", version = "0.3.0-rc.4" }
+af-plugin-contract = { path = "../af-plugin-contract", version = "0.3.0-rc.4" }
+af-plugin-runtime = { path = "../af-plugin-runtime", version = "0.3.0-rc.4" }
 base64.workspace = true
 async-trait.workspace = true
 futures-util.workspace = true
@@ -39,7 +39,7 @@ zeroize.workspace = true
 zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
-af-config = { path = "../af-config", version = "0.3.0-rc.3" }
+af-config = { path = "../af-config", version = "0.3.0-rc.4" }
 
 [lints]
 workspace = true
