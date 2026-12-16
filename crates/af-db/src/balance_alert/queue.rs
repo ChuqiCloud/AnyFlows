@@ -3,15 +3,18 @@ use std::{fmt, time::Duration};
 use af_domain::{Quota, UserId};
 use sea_orm::{
     ColumnTrait, Condition, DatabaseTransaction, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
-    Set, TransactionTrait,
+    QueryTrait, Set, TransactionTrait,
     entity::prelude::TimeDateTimeWithTimeZone,
-    sea_query::{Expr, Func, OnConflict, Query},
+    sea_query::{Expr, ExprTrait, Func, OnConflict, Query},
 };
 use thiserror::Error;
 use tokio::time::timeout;
 use tracing::{instrument::WithSubscriber as _, subscriber::NoSubscriber};
 
-use super::BalanceAlertSettingsRecord;
+use super::{
+    BalanceAlertSettingsRecord,
+    settings::{SECOND_REMINDER_DELAY, THIRD_REMINDER_DELAY},
+};
 use crate::{
     DatabasePool,
     entity::{balance_alert_events, users},
@@ -309,7 +312,10 @@ impl BalanceAlertRepository {
             .from(balance_alert_events::Entity)
             .and_where(
                 Expr::col(balance_alert_events::Column::WindowStartedAtEpoch)
-                    .eq(window_started_at_epoch),
+                    .eq(window_started_at_epoch)
+                    .or(balance_alert_events::Column::Status
+                        .eq(STATUS_SENDING)
+                        .and(balance_alert_events::Column::LeaseExpiresAt.gt(now))),
             );
         let candidates = users::Entity::find()
             .select_only()
@@ -324,9 +330,11 @@ impl BalanceAlertRepository {
             .filter(users::Column::Email.is_not_null())
             .filter(users::Column::Email.ne(""))
             .filter(users::Column::EmailUsageAlerts.eq(true))
+            .filter(users::Column::Quota.gt(0_i64))
             .filter(Expr::col(users::Column::Quota).lt(effective_threshold))
             // 在 LIMIT 前排除本窗口已有事件，避免首批用户长期饿死后续候选。
             .filter(Expr::col(users::Column::Id).not_in_subquery(queued_users))
+            .filter(users::Column::Id.not_in_subquery(suppressed_users(now).into_query()))
             .order_by_asc(users::Column::Id)
             .limit(limit)
             .into_tuple::<(i64, i64, i64)>()
@@ -463,12 +471,22 @@ impl BalanceAlertRepository {
             let eligible = user.status == ENABLED_USER_STATUS
                 && user.deleted_at.is_none()
                 && user.email_usage_alerts
-                && user.quota >= 0
+                && user.quota > 0
                 && threshold_units > 0
                 && user.quota < threshold_units
                 && threshold_units == event.threshold_quota
                 && user.email.as_deref().is_some_and(valid_recipient);
-            if !eligible {
+            // 旧版本已入队的事件和重试也必须遵守成功投递次数及间隔。
+            if !eligible
+                || suppressed_users(now)
+                    .filter(balance_alert_events::Column::UserId.eq(event.user_id))
+                    .into_tuple::<i64>()
+                    .one(&transaction)
+                    .with_subscriber(NoSubscriber::default())
+                    .await
+                    .map_err(|_| BalanceAlertRepositoryError::Query)?
+                    .is_some()
+            {
                 cancel_claimed(&transaction, &event, now).await?;
                 commit_transaction(transaction).await?;
                 return Ok(BalanceAlertClaimOutcome::Skipped);
@@ -756,6 +774,30 @@ impl BalanceAlertRepository {
             }
         }
     }
+}
+
+/// 仅统计成功发送的邮件。失败重试不占次数，换窗口或重启也不重置累计次数。
+fn suppressed_users(
+    now: TimeDateTimeWithTimeZone,
+) -> sea_orm::Select<balance_alert_events::Entity> {
+    use balance_alert_events::Column::{SentAt, Status, UserId};
+
+    balance_alert_events::Entity::find()
+        .select_only()
+        .column(UserId)
+        .filter(Status.eq(STATUS_SENT))
+        .group_by(UserId)
+        .having(
+            Condition::any()
+                .add(UserId.count().gte(3_i64))
+                .add(SentAt.max().gt(now - SECOND_REMINDER_DELAY))
+                .add(
+                    UserId
+                        .count()
+                        .eq(2_i64)
+                        .and(SentAt.max().gt(now - THIRD_REMINDER_DELAY)),
+                ),
+        )
 }
 
 fn balance_alert_on_conflict() -> OnConflict {

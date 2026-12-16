@@ -5052,7 +5052,7 @@
     },
     "sections": {
       "wallet": "Wallet balance alerts",
-      "walletHint": "Use a fixed quota threshold with a repeat reminder window.",
+      "walletHint": "Send alerts only when the balance is positive and below the threshold. Wait at least 3 days after the first email and 7 days after the second. The 3-email limit per account does not reset after a top-up.",
       "subscription": "Subscription window alerts",
       "subscriptionHint": "Evaluate the remaining quota percentage of every subscription window independently."
     },
@@ -5068,8 +5068,8 @@
       "threshold": "System default threshold",
       "thresholdHint": "Users without a personal threshold inherit this positive integer quota.",
       "quotaUnit": "quota",
-      "window": "Repeat reminder window",
-      "windowHint": "Each user can receive at most one wallet alert in a reminder window.",
+      "window": "Alert deduplication window",
+      "windowHint": "Create at most one alert per window. Windows longer than 3 days count as 3 days. Shorter windows do not speed up email delivery.",
       "subscriptionEnabled": "Enable subscription window alerts",
       "subscriptionEnabledHint": "Only active windows are scanned, and each subscription window sends at most one email.",
       "subscriptionPercent": "Remaining quota threshold",
@@ -8687,7 +8687,7 @@
       "adminRemindersTitle": "Administrator reminders",
       "adminRemindersDescription": "Receive email when merchant applications, services, or models are awaiting review.",
       "balanceAlertTitle": "Balance alert threshold",
-      "balanceAlertDescription": "Receive a usage email when your balance falls below the effective threshold.",
+      "balanceAlertDescription": "Receive up to 3 emails per account when your balance is positive and below the threshold. The second email follows at least 3 days after the first, and the third at least 7 days after the second.",
       "balanceAlertActive": "System enabled",
       "balanceAlertPaused": "System paused",
       "subscriptionAlertTitle": "Subscription window quota alerts",

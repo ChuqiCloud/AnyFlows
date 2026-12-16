@@ -18,6 +18,8 @@ pub const DEFAULT_BALANCE_ALERT_THRESHOLD_QUOTA: i64 = 1_000;
 pub const DEFAULT_BALANCE_ALERT_REMINDER_INTERVAL_SECONDS: u64 = 86_400;
 pub const MIN_BALANCE_ALERT_REMINDER_INTERVAL_SECONDS: u64 = 3_600;
 pub const MAX_BALANCE_ALERT_REMINDER_INTERVAL_SECONDS: u64 = 604_800;
+pub(super) const SECOND_REMINDER_DELAY: Duration = Duration::from_secs(3 * 86_400);
+pub(super) const THIRD_REMINDER_DELAY: Duration = Duration::from_secs(7 * 86_400);
 pub const DEFAULT_SUBSCRIPTION_REMAINING_PERCENT: i16 = 20;
 pub const MIN_SUBSCRIPTION_REMAINING_PERCENT: i16 = 1;
 pub const MAX_SUBSCRIPTION_REMAINING_PERCENT: i16 = 99;
@@ -71,7 +73,11 @@ impl BalanceAlertSettingsRecord {
         self,
         now: TimeDateTimeWithTimeZone,
     ) -> Result<i64, BalanceAlertSettingsRepositoryError> {
-        let interval = i64::try_from(self.reminder_interval_seconds)
+        // 兼容已保存的长窗口，避免同一窗口的唯一键挡住三天后到期的第二封邮件。
+        let window = self
+            .reminder_interval_seconds
+            .min(SECOND_REMINDER_DELAY.as_secs());
+        let interval = i64::try_from(window)
             .map_err(|_| internal_error(BalanceAlertSettingsRepositoryError::Invariant))?;
         let timestamp = now.unix_timestamp();
         if timestamp < 0 || interval <= 0 {
