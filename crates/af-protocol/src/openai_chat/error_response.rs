@@ -33,6 +33,8 @@ pub enum OpenAiUpstreamErrorKind {
     QuotaExhausted,
     /// 明确的模型不存在或不可用。
     ModelUnsupported,
+    /// 上游拒绝当前客户端类型。
+    ClientNotAllowed,
     /// 正文缺失、无效或没有命中审定信号。
     Unknown,
 }
@@ -126,6 +128,9 @@ pub fn classify_error_response(body: &[u8]) -> OpenAiUpstreamErrorKind {
         .any(|signal| matches!(*signal, "model_not_found" | "model_not_supported"))
     {
         return OpenAiUpstreamErrorKind::ModelUnsupported;
+    }
+    if signals[0] == Some("client_not_allowed") {
+        return OpenAiUpstreamErrorKind::ClientNotAllowed;
     }
     OpenAiUpstreamErrorKind::Unknown
 }

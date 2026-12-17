@@ -120,6 +120,64 @@ async fn policies_are_versioned_scoped_and_cannot_publish_unknown_supply()
 }
 
 #[tokio::test]
+async fn model_refresh_survives_metadata_edits_and_upgrades_legacy_snapshot()
+-> Result<(), Box<dyn Error>> {
+    let (pool, repo) = fixture().await?;
+    let channel = ChannelId::new(1)?;
+    let key = CredentialId::new(10)?;
+    let owner = credentials::Entity::find_by_id(10)
+        .one(pool.connection())
+        .await?
+        .unwrap();
+    let row = channels::Entity::find_by_id(1)
+        .one(pool.connection())
+        .await?
+        .unwrap();
+    let hashes = crate::model_sync::target_fingerprint(pool.connection(), &row, &owner).await?;
+    let lease = repo.claim_refresh(channel, key, true).await?.unwrap();
+    repo.complete_refresh(lease, Ok(vec!["Vendor/A".to_owned()]))
+        .await?;
+    observations::ActiveModel {
+        credential_id: Set(10),
+        identity_fingerprint: Set(hashes.legacy),
+        last_checked_at: Set(Some(0)),
+        ..Default::default()
+    }
+    .update(pool.connection())
+    .await?;
+    assert_eq!(repo.models(channel, key).await?.status, "available");
+    let lease = repo.claim_refresh(channel, key, true).await?.unwrap();
+    channels::ActiveModel {
+        id: Set(1),
+        name: Set("renamed-channel".to_owned()),
+        updated_at: Set(row.updated_at + time::Duration::seconds(60)),
+        ..Default::default()
+    }
+    .update(pool.connection())
+    .await?;
+    credentials::ActiveModel {
+        id: Set(10),
+        updated_at: Set(owner.updated_at + time::Duration::seconds(60)),
+        ..Default::default()
+    }
+    .update(pool.connection())
+    .await?;
+    repo.complete_refresh(lease, Err("timeout".to_owned()))
+        .await?;
+    let snapshot = repo.models(channel, key).await?;
+    assert_eq!(snapshot.error_code.as_deref(), Some("timeout"));
+    assert!(snapshot.last_success_at.is_some());
+    assert!(
+        snapshot
+            .items
+            .iter()
+            .any(|item| item.source == "discovered")
+    );
+    pool.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn refresh_leases_keep_last_success_reject_rotated_keys_and_distinguish_empty()
 -> Result<(), Box<dyn Error>> {
     let (pool, repo) = fixture().await?;

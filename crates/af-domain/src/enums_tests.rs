@@ -179,6 +179,10 @@ fn string_enums_have_unique_stable_parse_and_json_contracts() {
                 "request_outcome_unknown"
             ),
             (PublicErrorCode::UpstreamUnavailable, "upstream_unavailable"),
+            (
+                PublicErrorCode::UpstreamClientNotAllowed,
+                "upstream_client_not_allowed"
+            ),
             (PublicErrorCode::RateLimited, "rate_limited"),
             (PublicErrorCode::InternalError, "internal_error"),
         ]

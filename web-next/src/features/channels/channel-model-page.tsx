@@ -58,7 +58,7 @@ function ChannelModelWorkspace({ channel, refresh, refreshing }: {
   const discovery = useCreateModelSyncPreview()
   const [draft, setDraft] = useState<RoutingDraft>()
   const [modelInput, setModelInput] = useState('')
-  const [preview, setPreview] = useState<AdminModelSyncPreviewItem[]>()
+  const [preview, setPreview] = useState<{ reported: number; items: AdminModelSyncPreviewItem[] }>()
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [search, setSearch] = useState('')
   const [advancedOpened, setAdvancedOpened] = useState(false)
@@ -77,7 +77,7 @@ function ChannelModelWorkspace({ channel, refresh, refreshing }: {
     : groups.length > 0 && models.length === 0 ? 'addModel'
     : undefined
   const discoverySupported = supportsModelDiscovery(channel.type, channel.protocol)
-  const candidates = preview?.filter((item) => !models.includes(item.canonical_model)) ?? []
+  const candidates = preview?.items.filter((item) => !models.includes(item.canonical_model)) ?? []
   const selectedCount = candidates.filter((item) => selected.has(item.item_id)).length
   const searchTerm = search.trim().toLowerCase()
   const visible = candidates.filter((item) =>
@@ -121,7 +121,8 @@ function ChannelModelWorkspace({ channel, refresh, refreshing }: {
         unique.set(item.item_id, item)
         names.add(item.canonical_model)
       }
-      setPreview([...unique.values()])
+      const reported = new Set(result.items.filter((item) => item.relation !== 'not_reported').map((item) => item.upstream_model))
+      setPreview({ reported: reported.size, items: [...unique.values()] })
       setSelected(new Set(unique.keys()))
       setSearch('')
     } catch {
@@ -198,11 +199,12 @@ function ChannelModelWorkspace({ channel, refresh, refreshing }: {
           {discovery.isError ? <p role="alert" className="text-sm text-danger">{t('channelModels.errors.discovery')}</p> : null}
           {addedCount > 0 ? <p role="status" className="text-sm text-muted-foreground">{t('channelModels.feedback.added', { count: addedCount })}</p> : null}
 
-          {preview ? <section className="grid min-w-0 gap-3 rounded-lg border border-[var(--hairline)] p-3 sm:p-4" aria-labelledby="channel-discovery-heading">
+          {preview && !discovery.isError ? <section className="grid min-w-0 gap-3 rounded-lg border border-[var(--hairline)] p-3 sm:p-4" aria-labelledby="channel-discovery-heading">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 id="channel-discovery-heading" className="text-sm font-semibold">{t('channelModels.discovery.candidates', { count: candidates.length })}</h4>
               <Button type="button" size="sm" variant="light" isDisabled={busy || discovery.isPending} onPress={resetPreview}>{t('channelModels.actions.close')}</Button>
             </div>
+            <p role="status" className="text-sm text-muted-foreground">{t('channelModels.discovery.reported', { count: preview.reported })}</p>
             {candidates.length > 0 ? <>
               {candidates.length > 8 ? <Input size="sm" aria-label={t('channelModels.discovery.search')}
                 placeholder={t('channelModels.discovery.search')} value={search} onValueChange={setSearch} /> : null}

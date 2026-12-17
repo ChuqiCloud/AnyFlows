@@ -236,9 +236,10 @@ impl ModelSyncRepository {
 }
 
 /// Hash all request-affecting configuration without retaining or logging plaintext secrets.
-pub(crate) fn target_identity(
+fn target_identity(
     channel: &channels::Model,
     credential: &credentials::Model,
+    legacy: bool,
 ) -> String {
     let mut digest = Sha256::new();
     digest.update(b"AnyFlows:model-discovery:v1\0");
@@ -247,7 +248,7 @@ pub(crate) fn target_identity(
         digest.update(nonce);
         digest.update(ciphertext);
     }
-    let configuration = serde_json::json!({
+    let mut configuration = serde_json::json!({
         "channel": channel.id, "type":channel.r#type, "protocol":channel.protocol,
         "url":channel.base_url.as_ref().map(|url|url.as_str()), "timeout":channel.timeout_secs,
         "headers":channel.header_override.pairs().ok(), "mapping":channel.model_mapping,
@@ -256,28 +257,58 @@ pub(crate) fn target_identity(
         "oauth_provider":credential.oauth_provider, "oauth_account":credential.oauth_account_key,
         "oauth_project":credential.oauth_project_id, "oauth_revision":credential.oauth_revision, "credential_updated":credential.updated_at.to_string(),
     });
+    // Ordinary channel edits and usage updates do not change the upstream identity.
+    if !legacy && let Some(fields) = configuration.as_object_mut() {
+        fields.remove("channel_updated");
+        fields.remove("credential_updated");
+    }
     digest.update(configuration.to_string().as_bytes());
     format!("{:x}", digest.finalize())
+}
+
+#[derive(Clone, Eq, PartialEq)]
+pub(crate) struct TargetFingerprint {
+    pub(crate) current: String,
+    pub(crate) legacy: String,
+}
+
+impl TargetFingerprint {
+    pub(crate) fn matches(&self, stored: &str) -> bool {
+        self.current == stored || self.legacy == stored
+    }
 }
 
 pub(crate) async fn target_fingerprint<C: sea_orm::ConnectionTrait>(
     connection: &C,
     channel: &channels::Model,
     credential: &credentials::Model,
-) -> Result<String, ModelSyncRepositoryError> {
-    let mut digest = Sha256::new();
-    digest.update(target_identity(channel, credential).as_bytes());
+) -> Result<TargetFingerprint, ModelSyncRepositoryError> {
     let profiles = crate::client_profiles::runtime_profiles(connection, &[channel.id])
         .await
         .map_err(|_| ModelSyncRepositoryError::Invariant)?;
-    digest.update(serde_json::to_vec(&profiles).map_err(|_| ModelSyncRepositoryError::Invariant)?);
-    if let Some(id) = credential.proxy_id {
+    let profiles =
+        serde_json::to_vec(&profiles).map_err(|_| ModelSyncRepositoryError::Invariant)?;
+    let proxy_version = if let Some(id) = credential.proxy_id {
         let proxy = crate::entity::proxies::Entity::find_by_id(id)
             .one(connection)
             .await
             .map_err(|_| ModelSyncRepositoryError::Query)?
             .ok_or(ModelSyncRepositoryError::Invariant)?;
-        digest.update(proxy.updated_at.to_string().as_bytes());
-    }
-    Ok(format!("{:x}", digest.finalize()))
+        Some(proxy.updated_at.to_string())
+    } else {
+        None
+    };
+    let fingerprint = |legacy| {
+        let mut digest = Sha256::new();
+        digest.update(target_identity(channel, credential, legacy).as_bytes());
+        digest.update(&profiles);
+        if let Some(version) = &proxy_version {
+            digest.update(version.as_bytes());
+        }
+        format!("{:x}", digest.finalize())
+    };
+    Ok(TargetFingerprint {
+        current: fingerprint(false),
+        legacy: fingerprint(true),
+    })
 }

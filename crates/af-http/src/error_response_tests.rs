@@ -137,6 +137,13 @@ fn error_cases() -> Vec<ErrorCase> {
             message: "The requested model was not found or is unavailable.",
         },
         upstream_unavailable_case(UpstreamError::ProtocolError),
+        upstream_case(
+            UpstreamError::ClientNotAllowed,
+            StatusCode::FORBIDDEN,
+            PublicErrorCode::UpstreamClientNotAllowed,
+            "permission_error",
+            "The upstream service does not allow this client.",
+        ),
         upstream_unavailable_case(UpstreamError::ServerError {
             status: UpstreamServerStatus::new(503).unwrap(),
         }),
@@ -238,6 +245,11 @@ fn public_error_metadata_covers_every_stable_code() {
             "The service is temporarily unavailable. Please retry later.",
         ),
         (
+            PublicErrorCode::UpstreamClientNotAllowed,
+            StatusCode::FORBIDDEN,
+            "The upstream service does not allow this client.",
+        ),
+        (
             PublicErrorCode::RateLimited,
             StatusCode::TOO_MANY_REQUESTS,
             "Rate limit exceeded. Please retry later.",
@@ -327,7 +339,8 @@ async fn maps_every_current_domain_error_to_anthropic_wire() {
         let expected_kind = match case.code {
             PublicErrorCode::InvalidRequest => "invalid_request_error",
             PublicErrorCode::InvalidApiKey => "authentication_error",
-            PublicErrorCode::AccountVerificationRequired => "permission_error",
+            PublicErrorCode::AccountVerificationRequired
+            | PublicErrorCode::UpstreamClientNotAllowed => "permission_error",
             PublicErrorCode::InsufficientQuota => "billing_error",
             PublicErrorCode::ModelNotFound | PublicErrorCode::TaskNotFound => "not_found_error",
             PublicErrorCode::IdempotencyConflict => "invalid_request_error",
@@ -361,7 +374,8 @@ async fn maps_every_current_domain_error_to_google_json_api_wire() {
         let expected_status = match case.code {
             PublicErrorCode::InvalidRequest => "INVALID_ARGUMENT",
             PublicErrorCode::InvalidApiKey => "UNAUTHENTICATED",
-            PublicErrorCode::AccountVerificationRequired => "PERMISSION_DENIED",
+            PublicErrorCode::AccountVerificationRequired
+            | PublicErrorCode::UpstreamClientNotAllowed => "PERMISSION_DENIED",
             PublicErrorCode::InsufficientQuota | PublicErrorCode::RateLimited => {
                 "RESOURCE_EXHAUSTED"
             }

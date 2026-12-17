@@ -232,7 +232,7 @@ impl CredentialModelsRepository {
             .map_err(internal)?;
             let stale_identity = observation
                 .as_ref()
-                .is_some_and(|row| row.identity_fingerprint != current_fingerprint);
+                .is_some_and(|row| !current_fingerprint.matches(&row.identity_fingerprint));
             if stale_identity {
                 observation = None;
             }
@@ -400,7 +400,10 @@ impl CredentialModelsRepository {
                 .await
                 .map_err(internal)?
                 .ok_or(CredentialModelError::Internal)?;
-            if record.identity_fingerprint == fingerprint
+            let identity_changed = !target
+                .identity_fingerprint
+                .matches(&record.identity_fingerprint);
+            if !identity_changed
                 && (record.lease_until.is_some_and(|until| until > now)
                     || (manual
                         && record
@@ -410,13 +413,13 @@ impl CredentialModelsRepository {
             {
                 return Ok(None);
             }
-            let identity_changed = record.identity_fingerprint != fingerprint;
             let mut record = record.into_active_model();
+            record.identity_fingerprint = Set(fingerprint.clone());
             if identity_changed {
-                record.identity_fingerprint = Set(fingerprint.clone());
                 record.items = Set(serde_json::json!([]));
                 record.status = Set("unknown".to_owned());
                 record.last_success_at = Set(None);
+                record.last_checked_at = Set(None);
                 record.error_code = Set(None);
             }
             record.lease_token = Set(Some(token.clone()));
@@ -485,6 +488,7 @@ impl CredentialModelsRepository {
             if crate::model_sync::target_fingerprint(&txn, &current_rows.0, owner)
                 .await
                 .map_err(internal)?
+                .current
                 != lease.fingerprint
             {
                 return Err(CredentialModelError::Conflict);

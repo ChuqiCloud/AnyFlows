@@ -596,7 +596,7 @@ fn append_failure_with_latency(
         }
     };
     match error {
-        UpstreamError::BadRequest => {}
+        UpstreamError::BadRequest | UpstreamError::ClientNotAllowed => {}
         UpstreamError::AuthExpired
         | UpstreamError::AuthRevoked
         | UpstreamError::AccountDisabled => events.push(RedisHealthEvent::failed_with_latency(
@@ -743,7 +743,7 @@ fn duration_millis(elapsed: Duration) -> u64 {
 
 const fn health_failure(error: UpstreamError) -> Option<RedisHealthFailure> {
     match error {
-        UpstreamError::BadRequest => None,
+        UpstreamError::BadRequest | UpstreamError::ClientNotAllowed => None,
         UpstreamError::ModelUnsupported => Some(RedisHealthFailure::ModelUnsupported),
         UpstreamError::ProtocolError => Some(RedisHealthFailure::Protocol),
         UpstreamError::AuthExpired | UpstreamError::AuthRevoked => {

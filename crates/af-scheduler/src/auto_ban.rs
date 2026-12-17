@@ -172,7 +172,10 @@ impl AutoBanPolicy {
         ) {
             return false;
         }
-        if error == UpstreamError::BadRequest {
+        if matches!(
+            error,
+            UpstreamError::BadRequest | UpstreamError::ClientNotAllowed
+        ) {
             return false;
         }
         if server_status
@@ -353,7 +356,7 @@ const fn structured_rule(error: UpstreamError) -> Option<AutoBanRule> {
         UpstreamError::ModelUnsupported => Some(AutoBanRule::ModelUnsupported),
         UpstreamError::ProtocolError => Some(AutoBanRule::ProtocolError),
         UpstreamError::ServerError { status } => Some(AutoBanRule::ServerStatus(status)),
-        UpstreamError::BadRequest => None,
+        UpstreamError::BadRequest | UpstreamError::ClientNotAllowed => None,
         UpstreamError::Network { .. } => Some(AutoBanRule::Network),
     }
 }

@@ -1018,6 +1018,7 @@ fn classify_failure_action(
     if matches!(
         error,
         UpstreamError::BadRequest
+            | UpstreamError::ClientNotAllowed
             | UpstreamError::Network {
                 kind: af_domain::NetworkFailureKind::Policy,
             }
